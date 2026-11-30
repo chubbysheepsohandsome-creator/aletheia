@@ -283,10 +283,12 @@
   // apply filters and build the report numbers
   function summarise(R, f = {}) {
     const exBib = f.excludeBibliography !== false, exQuote = !!f.excludeQuotes, minRun = f.minWords || N;
+    // sources the reviewer excluded (by id): not counted, so their words can go to the next source that also matches (no new search)
+    const exIds = new Set((f.excludeSources || []).filter((id) => R.sources.some((s) => s.id === id)));
     const P = R.P, nT = R.nT, use = new Uint8Array(nT);
     let denom = 0; for (let i = 0; i < nT; i++) { const t = P.toks[i]; if ((exBib && t.bib) || (exQuote && t.quote)) continue; use[i] = 1; denom++; }
     // each source keeps only its own matching runs of at least minRun words (counted on the words still in use) ...
-    const eff = R.sources.map((s) => { const c = new Uint8Array(nT); let i = 0;
+    const eff = R.sources.map((s) => { const c = new Uint8Array(nT); let i = 0; if (exIds.has(s.id)) return { s, c, n: 0 };
       while (i < nT) { if (!(use[i] && s.cov[i])) { i++; continue; } let j = i; while (j < nT && use[j] && s.cov[j]) j++; if (j - i >= minRun) for (let k = i; k < j; k++) c[k] = 1; i = j; }
       let n = 0; for (let k = 0; k < nT; k++) n += c[k]; return { s, c, n }; });
     // ... then each word is credited to one source only, the source with the most matching words first
@@ -307,11 +309,12 @@
       i = j;
     }
     const pct = (k) => (denom ? k / denom : 0);
-    const srcList = kept.map((x, i) => ({ n: i + 1, type: x.s.type, title: x.s.title, url: x.s.url || "", year: x.s.year || "", venue: x.s.venue || "", savedAt: x.s.savedAt || "", words: x.words, pct: pct(x.words), phraseOnly: x.s.type === "publication" || !x.s.toks || x.s.toks.length < N }));
+    const srcList = kept.map((x, i) => ({ n: i + 1, id: x.s.id, type: x.s.type, title: x.s.title, url: x.s.url || "", year: x.s.year || "", venue: x.s.venue || "", savedAt: x.s.savedAt || "", words: x.words, pct: pct(x.words), phraseOnly: x.s.type === "publication" || !x.s.toks || x.s.toks.length < N }));
     const byType = { internet: 0, publication: 0, local: 0, provided: 0 };
     kept.forEach((x) => { byType[x.s.type] = (byType[x.s.type] || 0) + x.words; });
     return { overall: pct(matched), matched, denom, totalWords: nT, groups, groupsPct: Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, pct(v)])),
-             byType, byTypePct: Object.fromEntries(Object.entries(byType).map(([k, v]) => [k, pct(v)])), sources: srcList, blocks, filters: { excludeBibliography: exBib, excludeQuotes: exQuote, minWords: minRun },
+             byType, byTypePct: Object.fromEntries(Object.entries(byType).map(([k, v]) => [k, pct(v)])), sources: srcList, blocks, filters: { excludeBibliography: exBib, excludeQuotes: exQuote, minWords: minRun, excludeSources: [...exIds] },
+             excluded: R.sources.filter((s) => exIds.has(s.id)).map((s) => ({ id: s.id, type: s.type, title: s.title, url: s.url || "", year: s.year || "" })),
              bibliographyFound: P.bib >= 0 };
   }
 
@@ -364,7 +367,7 @@
       : fails ? `${fails} of ${tried} online searches failed, so some matches may be missing.`
       : (R.failed && R.failed.web) ? "The web search did not answer, so web pages other than Wikipedia may be missing." : "";
     if (warn) { const wl = doc.splitTextToSize(clean(warn), W - 2 * MX - 24); doc.setFillColor(...C.warnBg); doc.rect(MX, y - 6, W - 2 * MX, wl.length * 12 + 14, "F"); setF(R.searchFailed ? "bold" : "normal", 9, C.warn); wl.forEach((l, i) => doc.text(l, MX + 12, y + 8 + i * 12)); y += wl.length * 12 + 22; }
-    const filt = [S.filters.excludeBibliography ? (S.bibliographyFound ? "Bibliography" : "Bibliography (none found)") : null, S.filters.excludeQuotes ? "Quoted text" : null, `Matches under ${S.filters.minWords} words`].filter(Boolean);
+    const filt = [S.filters.excludeBibliography ? (S.bibliographyFound ? "Bibliography" : "Bibliography (none found)") : null, S.filters.excludeQuotes ? "Quoted text" : null, `Matches under ${S.filters.minWords} words`, S.excluded && S.excluded.length ? `${S.excluded.length} source${S.excluded.length === 1 ? "" : "s"} excluded by the reviewer` : null].filter(Boolean);
     setF("normal", 9, C.mute); doc.text(clean("Filtered from the report: " + filt.join(" · ")), MX, y); y += 26;
     head("Match groups");
     for (const g of ["none", "cited", "quoted", "both"]) { need(30); setF("bold", 10); doc.text(clean(`${GROUP_EN[g][0]}  ${fmtPct(S.groupsPct[g])}`), MX, y); setF("normal", 8.5, C.mute); doc.text(clean(GROUP_EN[g][1]), MX, y + 12); y += 30; }
@@ -387,6 +390,12 @@
       let yy = y + 10 + Math.min(2, tl.length) * 11; if (s.url) { setF("normal", 8, C.mute); doc.text(clean(s.url).slice(0, 95), MX + 30, yy); yy += 10; }
       y = yy + 10;
     });
+
+    if (S.excluded && S.excluded.length) {
+      y += 4; need(40); setF("bold", 10); doc.text(clean("Sources excluded by the reviewer (not counted)"), MX, y); y += 14;
+      para("Words that matched only these sources are not counted. Words they shared with another source are credited to that source.", 8.5, C.mute);
+      S.excluded.forEach((s) => { need(24); setF("normal", 9); const tl = doc.splitTextToSize(clean("– " + s.title + (s.year ? ` (${s.year})` : "")), W - 2 * MX - 30); doc.text(tl[0], MX + 12, y); y += 11; if (s.url) { setF("normal", 8, C.mute); doc.text(clean(s.url).slice(0, 95), MX + 22, y); y += 11; } y += 3; });
+    }
 
     // part B: document with highlights
     newPage(); setF("normal", 9, C.mute); doc.text("PART B · DOCUMENT WITH MATCHES", MX, y); y += 24;

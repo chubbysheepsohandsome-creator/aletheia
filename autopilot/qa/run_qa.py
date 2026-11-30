@@ -25,6 +25,12 @@ WEBPAGE = "Music maths blog. Python turns the chords into counts and Excel uses 
 SIMDOC = open(os.path.join(HERE, "sample_similarity.txt")).read()
 ALLOWED_EXT = ("pagead2.googlesyndication.com",)
 
+# 0. node unit tests for simweb.js (no browser)
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_simweb.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("simweb unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP simweb unit tests (node not installed)")
+
 def norm(s): return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", s.lower())).strip()
 def mock(route):
     u = route.request.url; H = {"Access-Control-Allow-Origin": "*"}
@@ -94,6 +100,22 @@ with sync_playwright() as p:
         check(f"similarity {lang} sources", "Markov" in srcs, srcs[:80].replace("\n", " "))
         if lang == "en":
             check("similarity web source (mock relay)", "Music maths" in srcs, srcs[:120].replace("\n", " "))
+            # exclude one source: recalculated without a new search, listed as excluded, then included again
+            try:
+                reqs = []; pg.on("request", lambda r: reqs.append(r.url) if "workers.dev" in r.url or "wikipedia.org" in r.url else None)
+                pg.click('#simPanel .srcs li:has-text("Music maths") .sx'); pg.wait_for_timeout(300)
+                big2 = pg.text_content("#simPanel .simbig").strip(); srcs2 = pg.text_content("#simPanel .srcs") or ""; ex = pg.text_content("#simPanel .srcx") or ""
+                check("exclude source recalculates", "Music maths" not in srcs2 and "Music maths" in ex and big2 != big.strip() and not reqs, f"{big.strip()} -> {big2}, {len(reqs)} new requests")
+                pg.click("#simPanel .srcx .si"); pg.wait_for_timeout(300)
+                check("include source again restores", pg.text_content("#simPanel .simbig").strip() == big.strip() and pg.locator("#simPanel .srcx").count() == 0 and "Music maths" in (pg.text_content("#simPanel .srcs") or ""))
+                pg.click('#simPanel .srcs li:has-text("Music maths") .sx'); pg.wait_for_timeout(300)
+                with pg.expect_download(timeout=60000) as d: pg.click("#simPdf")
+                sp = os.path.join(A.out, "similarity_excluded.pdf"); d.value.save_as(sp)
+                from pypdf import PdfReader
+                t = " ".join((x.extract_text() or "") for x in PdfReader(sp).pages)
+                check("similarity PDF lists excluded source", "excluded by the reviewer" in t and "Music maths" in t and "NaN" not in t, f"{len(t)} chars")
+                pg.click("#simPanel .srcx .si"); pg.wait_for_timeout(300)
+            except Exception as e: check("exclude source", False, str(e)[:160])
             pg.uncheck("#sfBib"); pg.wait_for_timeout(300); check("filters recompute", pg.is_visible("#simPanel .simbig"))
             try:
                 with pg.expect_download(timeout=60000) as d: pg.click("#simPdf")
