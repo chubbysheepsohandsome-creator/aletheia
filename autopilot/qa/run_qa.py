@@ -134,6 +134,20 @@ with sync_playwright() as p:
         pg = page(lang); pg.goto(B + "process.html"); pg.wait_for_timeout(500)
         pg.set_input_files("#file-input", files); pg.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg.wait_for_timeout(600)
         t = pg.inner_text("#main-results"); check(f"writing process {lang} x{len(files)}", len(t) > 400 and "undefined" not in t and "NaN" not in t, f"{len(t)} chars")
+        # PDF report (English in both UIs): sections present, no paragraph text, no file names while hidden, no new requests
+        try:
+            reqs = []; pg.on("request", lambda r: reqs.append(r.url) if not r.url.startswith(B) else None)
+            lbl = pg.text_content("#btn-dl-pdf").strip()
+            with pg.expect_download(timeout=60000) as d: pg.click("#btn-dl-pdf")
+            pp = os.path.join(A.out, f"process_{lang}_x{len(files)}.pdf"); d.value.save_as(pp)
+            from pypdf import PdfReader
+            pt = " ".join((x.extract_text() or "") for x in PdfReader(pp).pages); ptn = re.sub(r"\s+", " ", pt)
+            need = ["WRITING PROCESS REPORT", "What the file shows", "Editing sessions", "Not a verdict", "Page 1 of"] + (["Between drafts"] if len(files) > 1 else ["Revisions and comments"])
+            leak = [x for x in ["one chord follows another", "secret white words", "Added after feedback", "Teacher"] if x in ptn] + [os.path.basename(f) for f in files if os.path.basename(f) in ptn]
+            okl = ("PDF" in lbl) and (("英文" in lbl) if lang == "zh" else True)
+            check(f"writing process PDF {lang} x{len(files)}", all(x in ptn for x in need) and not leak and not reqs and okl and "undefined" not in pt and "NaN" not in pt and "PDF" in pg.text_content("#status-msg"),
+                  f"{len(pt)} chars, missing={[x for x in need if x not in ptn]}, leak={leak}, ext={len(reqs)}, label={lbl}")
+        except Exception as e: check(f"writing process PDF {lang} x{len(files)}", False, str(e)[:160])
 
     # 4. other pages, theme, mobile
     for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html"]:

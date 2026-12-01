@@ -18,9 +18,9 @@
 <style>
 /* Writing Process page */
 .wb-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
-.wb-row .grow{flex:1}
+.wb-row .grow{flex:1;min-width:min(100%,220px)}
 .files{display:flex;gap:8px;flex-wrap:wrap}
-.fchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);background:var(--card);color:var(--fg-2);border-radius:999px;padding:6px 12px;font:500 12.5px var(--sans);cursor:pointer;transition:all .18s var(--ease)}
+.fchip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);background:var(--card);color:var(--fg-2);border-radius:999px;padding:6px 12px;font:500 12.5px var(--sans);cursor:pointer;white-space:nowrap;transition:all .18s var(--ease)}
 .fchip:hover{color:var(--fg);border-color:var(--fg-3)}
 .fchip.on{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:var(--fg)}
 .fchip .n{font:500 10.5px var(--mono);color:var(--fg-3)}
@@ -121,6 +121,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     <div class="wb-row hidden" id="file-row">
       <div class="files grow" id="file-chips" role="tablist" aria-label="Documents"></div>
       <button class="btn btn-sm btn-ghost" id="btn-reveal" type="button"></button>
+      <button class="btn btn-sm" id="btn-dl-pdf" type="button" data-i18n="pdfBtn" data-i18n-title="pdfTip" title="Download this report as a PDF (in English)">PDF report</button>
       <button class="btn btn-sm" id="btn-dl-json" type="button" data-i18n="exportBtn">Export summary</button>
       <button class="btn btn-sm btn-ghost" id="btn-clear" type="button" data-i18n="clearBtn">Clear</button>
     </div>
@@ -237,6 +238,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       wbK: 'Add documents', dropTitle: 'Drop Word (.docx) files here, or click to choose',
       dropSub: 'Add several drafts of the same piece to see how it changed between them.',
       exportBtn: 'Export summary', clearBtn: 'Clear', revealNames: 'Show file names', hideNames: 'Hide file names',
+      pdfBtn: 'PDF report', pdfTip: 'Download this report as a PDF (in English). File names appear only if “Show file names” is on; paragraph text is never included.', pdfBusy: 'Making the PDF…', pdfDone: 'PDF downloaded.', pdfErr: 'The PDF could not be made: {err}',
+      pdfOrder: 'Sessions are numbered in the order Word lists them. Word does not always list them in time order, so read “first” and “latest” as approximate.',
       showText: 'Show paragraph text', hideText: 'Hide paragraph text',
       fileN: 'File {n}', rejectNonDocx: '{name} is not a .docx file and was skipped.', parseErr: 'Could not read {name}: {err}', aFile: 'A file',
       k1: '01 · What the file shows', mLittle: 'Little', mSome: 'Some', mRich: 'Detailed',
@@ -316,6 +319,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       wbK: '添加文档', dropTitle: '把 Word（.docx）文件拖到这里，或点击选择',
       dropSub: '放入同一篇作业的几份草稿，可以看到它们之间是怎么改的。',
       exportBtn: '导出摘要', clearBtn: '清空', revealNames: '显示文件名', hideNames: '隐藏文件名',
+      pdfBtn: 'PDF 报告（英文）', pdfTip: '把这份报告下载为 PDF（英文）。只有打开“显示文件名”时才会写入文件名；段落文字永远不会写进去。', pdfBusy: '正在生成 PDF…', pdfDone: 'PDF 已下载。', pdfErr: '无法生成 PDF：{err}',
+      pdfOrder: '会话按 Word 列出的顺序编号。Word 列出的顺序不一定是时间顺序，所以“最早”和“最近”只是大致的。',
       showText: '显示段落文字', hideText: '隐藏段落文字',
       fileN: '文件 {n}', rejectNonDocx: '{name} 不是 .docx 文件，已跳过。', parseErr: '无法读取 {name}：{err}', aFile: '有一个文件',
       k1: '01 · 文件显示了什么', mLittle: '很少', mSome: '一般', mRich: '丰富',
@@ -405,6 +410,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.title = lang === 'zh' ? 'ALETHEIA — 写作过程' : 'ALETHEIA — Writing Process';
     document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
     $('btn-lang').textContent = lang === 'en' ? '中文' : 'EN';
     $('btn-reveal').textContent = revealNames ? t('hideNames') : t('revealNames');
     $('btn-show-text').textContent = showParaText ? t('hideText') : t('showText');
@@ -927,18 +933,19 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     renderSummary(doc, A); renderTimeline(doc); renderFindings(doc, A); renderSessions(doc); renderFormat(doc); renderRevisions(doc); renderStructure(doc); renderDrafts(); renderTech(doc); renderParaInfo();
   }
 
+  const summaryFacts = A => [
+    [t('fSessions'), A.sess ? num(A.sess) : t('none'), t('fSessionsS')],
+    [t('fTime'), A.mins !== null && A.mins > 0 ? num(A.mins) + (lang === 'zh' ? ' 分钟' : ' min') : t('fTimeNA'), t('fTimeS')],
+    [t('fWords'), num(A.words), t('fWordsS')],
+    [t('fBulk'), A.words ? Math.round(A.bulk * 100) + '%' : t('none'), t('fBulkS')]
+  ];
   function renderSummary(doc, A) {
     const m = $('meter'); m.className = 'meter ' + A.level;
     $('v-label').className = 'vlabel ' + A.level; $('v-label').textContent = t('L_' + A.level);
     const tm = A.mins !== null && A.mins > 0 ? t('tmPart', { m: num(A.mins) }) : '';
     $('v-text').textContent = t('T_' + A.level, { s: num(A.sess), pl: A.sess === 1 ? '' : 's', tm });
     $('v-caution').innerHTML = t('caution');
-    const facts = [
-      [t('fSessions'), A.sess ? num(A.sess) : t('none'), t('fSessionsS')],
-      [t('fTime'), A.mins !== null && A.mins > 0 ? num(A.mins) + (lang === 'zh' ? ' 分钟' : ' min') : t('fTimeNA'), t('fTimeS')],
-      [t('fWords'), num(A.words), t('fWordsS')],
-      [t('fBulk'), A.words ? Math.round(A.bulk * 100) + '%' : t('none'), t('fBulkS')]
-    ];
+    const facts = summaryFacts(A);
     $('facts').innerHTML = facts.map(([k, v, s]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
   }
 
@@ -988,7 +995,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     const tx = $('pinfo-text'); tx.classList.toggle('hidden', !showParaText); tx.textContent = showParaText ? p.text : '';
   }
 
-  function renderFindings(doc, A) {
+  function buildFindings(doc, A) {
     const F = [], pl = n => (n === 1 ? '' : 's');
     if (A.level === 'none') F.push({ k: 'note', h: t('oNone'), p: t('oNoneP'), w: t('oNoneW') });
     else if (A.sess >= 3) F.push({ k: 'ok', h: t('oSessOk', { s: num(A.sess) }), p: t('oSessOkP') });
@@ -1017,6 +1024,10 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       if (C.mixedAlpha) F.push({ k: 'note', h: t('oMix', { n: num(C.mixedAlpha), pl: pl(C.mixedAlpha) }), p: t('oMixP'), w: t('oMixW') });
       if (D.timeline.length >= 2) F.push({ k: 'ok', h: t('oRev', { d: num(D.timeline.length), pl: pl(D.timeline.length) }), p: t('oRevP') });
     }
+    return F;
+  }
+  function renderFindings(doc, A) {
+    const F = buildFindings(doc, A);
     const icon = { ok: '✓', note: '!', info: 'i' };
     $('finds').innerHTML = F.map(f => `<div class="find ${f.k}"><span class="dot" aria-hidden="true">${icon[f.k]}</span><div><h3>${esc(f.h)}</h3><p>${esc(f.p)}</p>${f.w ? `<p class="why"><b>${esc(t('whyK'))}</b> ${esc(f.w)}</p>` : ''}</div></div>`).join('');
   }
@@ -1066,12 +1077,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     $('st-domains').innerHTML = S.domains.length ? `<h3 class="h3">${esc(t('domH'))}</h3><div class="chips2">${S.domains.map(([d, n]) => `<span>${esc(d)} × ${num(n)}</span>`).join('')}</div>` : '';
   }
 
-  function renderDrafts() {
-    const panel = $('p-drafts');
-    if (filesData.length < 2) { panel.classList.add('hidden'); return; }
-    panel.classList.remove('hidden');
-    const tb = $('drafts-tbody'); tb.textContent = '';
-    const steps = [];
+  function draftRows() {
+    const steps = [], rows = [];
     filesData.forEach((doc, i) => {
       const prev = i ? filesData[i - 1] : null, cur = new Set(doc.allSessions.map(s => s.id));
       let sessTxt = num(cur.size), parTxt = t('none'), wTxt = num(doc.totalWords);
@@ -1088,10 +1095,17 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
         steps.push(t('dStep', { a, b, w: (dw >= 0 ? '+' : '') + num(dw), np: num(np), rp: num(rp), kp: num(same), ns: num(added), pl1: np === 1 ? '' : 's', pl2: added === 1 ? '' : 's' }));
         if (ps.size && carried === 0) steps.push(t('dSame', { a, b }));
       }
-      const tr = document.createElement('tr');
-      [fileLabel(doc, i), fmtDate(doc.meta.created), wTxt, sessTxt, parTxt].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
-      tb.appendChild(tr);
+      rows.push([fileLabel(doc, i), fmtDate(doc.meta.created), wTxt, sessTxt, parTxt]);
     });
+    return { rows, steps };
+  }
+  function renderDrafts() {
+    const panel = $('p-drafts');
+    if (filesData.length < 2) { panel.classList.add('hidden'); return; }
+    panel.classList.remove('hidden');
+    const tb = $('drafts-tbody'); tb.textContent = '';
+    const { rows, steps } = draftRows();
+    rows.forEach(r => { const tr = document.createElement('tr'); r.forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); });
     $('dsum').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
   }
 
@@ -1117,6 +1131,158 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     if (!filesData.length) return;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(buildExport(), null, 2)], { type: 'application/json' }));
     a.download = 'aletheia-writing-process.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // ---- PDF report. jsPDF and the report font load only when asked (same origin, no third party).
+  // Built from the English strings; paragraph text is never written into the PDF.
+  const loadScript = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(el); });
+  let pdfLibs = null;
+  const ensurePdfLibs = () => pdfLibs || (pdfLibs = (async () => {
+    if (!window.jspdf) await loadScript('jspdf.umd.min.js');
+    if (!window.AletheiaReportFonts) { try { await loadScript('report_fonts.js'); } catch (e) { /* built-in fonts are used instead */ } }
+  })().catch(e => { pdfLibs = null; throw e; }));
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+
+  function buildPdf() {
+    const keep = lang; lang = 'en';
+    try { return makePdf(); } finally { lang = keep; }
+  }
+  function makePdf() {
+    const { jsPDF } = window.jspdf; const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
+    const W = 595.28, H = 841.89, MX = 54, TOP = 78, BOTTOM = H - 58, FONTS = window.AletheiaReportFonts; let SANS = 'helvetica';
+    if (FONTS) { try { pdf.addFileToVFS('DejaVuSans.ttf', FONTS.regular); pdf.addFont('DejaVuSans.ttf', 'DejaVu', 'normal'); pdf.addFileToVFS('DejaVuSans-Bold.ttf', FONTS.bold); pdf.addFont('DejaVuSans-Bold.ttf', 'DejaVu', 'bold'); pdf.addFileToVFS('DejaVuSans-Oblique.ttf', FONTS.italic); pdf.addFont('DejaVuSans-Oblique.ttf', 'DejaVu', 'italic'); SANS = 'DejaVu'; } catch (e) { SANS = 'helvetica'; } }
+    const uni = SANS === 'DejaVu';
+    const clean = v => { let s = String(v == null ? '' : v).replace(/<[^>]+>/g, '').replace(/[­​-‏⁠﻿]/g, '');
+      if (uni) return s.replace(/[^\x09\x0A\x0D\x20-\x7E -ɏˆ-˝Ͱ-ϿЀ-ӿ -⏿■-◿]/g, '?');
+      return s.replace(/[“”„]/g, '"').replace(/[‘’‚]/g, "'").replace(/[—–]/g, '-').replace(/…/g, '...').replace(/[·•]/g, '-').replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g, '?'); };
+    const C = { ink: [16, 17, 20], mute: [110, 112, 120], gold: [185, 154, 91], line: [220, 216, 205], soft: [246, 245, 241], warn: [150, 102, 20], warnBg: [253, 246, 231], ok: [46, 125, 90], paper: [255, 255, 255] };
+    let y = TOP;
+    const setF = (st = 'normal', sz = 9.5, col = C.ink) => { pdf.setFont(SANS, st); pdf.setFontSize(sz); pdf.setTextColor(...col); };
+    const need = h => { if (y + h > BOTTOM) { pdf.addPage(); y = TOP; } };
+    const para = (txt, sz = 9.5, col = C.ink, st = 'normal', x = MX, w = W - 2 * MX) => { setF(st, sz, col); for (const ln of pdf.splitTextToSize(clean(txt), w)) { need(sz * 1.45); pdf.text(ln, x, y); y += sz * 1.45; } };
+    const head = txt => { need(60); y += 10; setF('bold', 12); pdf.splitTextToSize(clean(txt), W - 2 * MX).forEach((l, i) => { if (i) y += 15; pdf.text(l, MX, y); }); y += 8; pdf.setDrawColor(...C.line); pdf.line(MX, y, W - MX, y); y += 18; };
+    const sub = txt => { need(34); y += 4; setF('bold', 10); pdf.text(clean(txt), MX, y); y += 15; };
+    const kv = rows => { for (const [k, v] of rows) { setF('normal', 9); const kk = pdf.splitTextToSize(clean(k), 290), vv = pdf.splitTextToSize(clean(v), W - 2 * MX - 305), n = Math.max(kk.length, vv.length); need(14 + (n - 1) * 11); setF('normal', 9, C.mute); kk.forEach((l, i) => pdf.text(l, MX, y + i * 11)); setF('normal', 9, C.ink); vv.forEach((l, i) => pdf.text(l, W - MX, y + i * 11, { align: 'right' })); y += 15 + (n - 1) * 11; } };
+    const table = (cols, rows) => { // cols: [label, width, align]
+      const row = (cells, st, col) => { need(16); setF(st, 8.5, col); let x = MX; cells.forEach((c, i) => { const [, w, al] = cols[i]; let off = 0; if (c && c.sw) { pdf.setFillColor(...rgb(c.sw)); pdf.rect(x, y - 7, 8, 8, 'F'); c = c.text; off = 12; } const tx = pdf.splitTextToSize(clean(c), w - 6 - off)[0] || ''; pdf.text(tx, al === 'right' ? x + w - 6 : x + off, y, al === 'right' ? { align: 'right' } : undefined); x += w; }); y += 6; pdf.setDrawColor(...C.line); pdf.line(MX, y, MX + cols.reduce((a, c) => a + c[1], 0), y); y += 10; };
+      row(cols.map(c => c[0]), 'bold', C.mute); rows.forEach(r => row(r, 'normal', C.ink)); y += 4; };
+    const logo = (x, y0, sz) => { const k = sz / 48; pdf.setFillColor(...C.ink); const tri = q => pdf.triangle(x + q[0] * k, y0 + q[1] * k, x + q[2] * k, y0 + q[3] * k, x + q[4] * k, y0 + q[5] * k, 'F'); tri([22, 4.5, 4, 44, 22, 44]); tri([26, 4.5, 44, 44, 26, 44]); pdf.setFillColor(...C.paper); pdf.rect(x, y0 + 30.5 * k, 48 * k, 1.6 * k, 'F'); pdf.setFillColor(...C.gold); pdf.rect(x + 23.1 * k, y0 + 11 * k, 1.8 * k, 33 * k, 'F'); };
+
+    const doc = filesData[activeIdx], A = assess(doc), D = doc.detail, S = doc.allSessions;
+    const version = ((document.querySelector('.vbadge') || {}).textContent || '').trim();
+    const pl = n => (n === 1 ? '' : 's');
+
+    // cover block
+    y = 112; setF('normal', 9, C.mute); pdf.text('WRITING PROCESS REPORT', MX, y); y += 28;
+    setF('bold', 22); pdf.splitTextToSize(clean(fileLabel(doc, activeIdx)), W - 2 * MX).slice(0, 2).forEach(l => { pdf.text(l, MX, y); y += 26; });
+    setF('normal', 9.5, C.mute); pdf.text(clean(`ALETHEIA ${version} · Writing Process · made ${new Date().toLocaleString('en-AU')}`), MX, y); y += 16;
+    if (filesData.length > 1) para(`Document ${activeIdx + 1} of ${filesData.length}. The section “Between drafts” compares all of them.`, 9, C.mute);
+    y += 8;
+    const cl = pdf.splitTextToSize(clean(t('caution')), W - 2 * MX - 24); setF('normal', 8.5, C.warn);
+    pdf.setFillColor(...C.warnBg); pdf.rect(MX, y, W - 2 * MX, cl.length * 12 + 16, 'F'); cl.forEach((l, i) => pdf.text(l, MX + 12, y + 15 + i * 12)); y += cl.length * 12 + 28;
+    para('Author names and file names are left out unless “Show file names” was switched on. Paragraph text is never included in this report.', 8, C.mute, 'italic'); y += 4;
+
+    // 01 summary
+    head(t('k1'));
+    setF('bold', 15, A.level === 'rich' ? C.ok : A.level === 'some' ? C.ink : C.warn); pdf.text(clean(t('L_' + A.level)), MX, y); y += 18;
+    const tm = A.mins !== null && A.mins > 0 ? t('tmPart', { m: num(A.mins) }) : '';
+    para(t('T_' + A.level, { s: num(A.sess), pl: pl(A.sess), tm })); y += 6;
+    kv(summaryFacts(A).map(([k, v, s]) => [`${k} (${s})`, v])); y += 2;
+    para(t('howSum') + ': ' + t('howTxt'), 8, C.mute);
+
+    // 02 sessions bar
+    head(t('k2') + ' · ' + t('tlH'));
+    para(t('tlIntro'), 9, C.mute); y += 4;
+    const total = S.reduce((a, s) => a + s.words, 0);
+    if (!S.length || !total) para(S.length ? t('tlCapNoWords', { s: num(S.length) }) : t('tlCapNone'));
+    else {
+      need(44); let x = MX; const bw = W - 2 * MX;
+      S.forEach((s, i) => { if (!s.words) return; const w = bw * s.words / total; pdf.setFillColor(...rgb(COLORS[i % COLORS.length])); pdf.rect(x, y, Math.max(w, 0.6), 16, 'F'); x += w; });
+      y += 28; setF('normal', 7.5, C.mute); pdf.text(clean(t('tlFirst')), MX, y - 2); pdf.text(clean(t('tlLast')), W - MX, y - 2, { align: 'right' }); y += 10;
+      const active = S.filter(s => s.words > 0).length, maxW = Math.max(...S.map(s => s.words));
+      para(t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }));
+    }
+    para(t('pdfOrder'), 8, C.mute, 'italic');
+
+    // 03 observations
+    head(t('k3') + ' · ' + t('fH'));
+    buildFindings(doc, A).forEach(f => {
+      need(40); const col = f.k === 'ok' ? C.ok : f.k === 'note' ? C.warn : C.mute;
+      pdf.setFillColor(...col); pdf.circle(MX + 4, y - 3, 3, 'F');
+      para(f.h, 10, C.ink, 'bold', MX + 14, W - 2 * MX - 14); para(f.p, 9, C.ink, 'normal', MX + 14, W - 2 * MX - 14);
+      if (f.w) para(t('whyK') + ' ' + f.w, 8.5, C.mute, 'italic', MX + 14, W - 2 * MX - 14);
+      y += 6;
+    });
+
+    // 04 session by session
+    const live = S.map((s, i) => ({ s, i })).filter(q => q.s.words > 0), dead = S.length - live.length;
+    if (live.length) {
+      head(t('k4s') + ' · ' + t('sH'));
+      para(t('sIntro'), 8.5, C.mute); y += 4;
+      const pc = new Map((D && D.sessParas) || []), tot = Math.max(1, total);
+      const shown = live.slice(0, 40);
+      table([['#', 50, 'left'], [t('thWordsLeft'), 150, 'right'], [t('thShare'), 90, 'right'], [t('thParasT'), 130, 'right']], shown.map(({ s, i }) => [{ sw: COLORS[i % COLORS.length], text: String(i + 1) }, num(s.words), Math.round(100 * s.words / tot) + '%', num(pc.get(s.id) || 0)]));
+      if (live.length > shown.length) para(`…and ${live.length - shown.length} more session${pl(live.length - shown.length)} with surviving words (see the page or the JSON export).`, 8.5, C.mute);
+      para(t('sCap', { a: num(live.length), s: num(S.length) }) + (dead ? ' ' + t('sMore', { n: num(dead), pl: pl(dead) }) : ''), 8.5, C.mute);
+    }
+
+    if (D) {
+      // 05 formatting
+      head(t('k5f') + ' · ' + t('fmtH'));
+      para(t('fmtIntro'), 8.5, C.mute); y += 4;
+      const L = D.langs.filter(q => q.words > 0), hid = D.hidden + D.white + D.tiny, bw = Math.max(1, D.totalW);
+      kv([[t('fMain'), fmtFont(D.mainFont)], [`${t('fIsl')} (${t('fIslS')})`, num(D.islands.length)], [`${t('fLang')} (${t('fLangS')})`, num(L.filter(q => q.lang).length)], [`${t('fHid')} (${t('fHidS')})`, num(hid)]]);
+      if (L.length) { sub(t('langH')); kv(L.map(q => [langName(q.lang), Math.round(100 * q.words / bw) + '%'])); }
+      if (D.islands.length) {
+        sub(t('islH')); const idx = sessIndex(doc);
+        table([[t('islRow', { p: '' }).trim(), 80, 'left'], ['Format', 220, 'left'], ['Session', 80, 'left'], [t('thWords'), 80, 'right']], D.islands.slice(0, 25).map(q => [String(q.para), fmtFont(q), idx.has(q.session) ? t('pSessN', { n: idx.get(q.session) + 1 }) : t('none'), num(q.words)]));
+        if (D.islands.length > 25) para(`…and ${D.islands.length - 25} more.`, 8.5, C.mute);
+      }
+      // 06 revisions
+      if (D.timeline.length) {
+        head(t('k6r') + ' · ' + t('revH'));
+        para(t('revIntro'), 8.5, C.mute); y += 4;
+        table([[t('thDay'), 140, 'left'], [t('thIns'), 100, 'right'], [t('thDel'), 100, 'right'], [t('thCom'), 100, 'right']], D.timeline.slice(0, 60).map(r => [fmtDate(r.day + 'T12:00:00Z'), num(r.ins), num(r.del), num(r.com)]));
+        para(t('revCap', { d: num(D.timeline.length), pl: pl(D.timeline.length), a: num(D.authors), pla: pl(D.authors) }), 8.5, C.mute);
+      }
+      // 07 structure
+      head(t('k7s') + ' · ' + t('stH'));
+      const St = D.structure, Ch = D.chars, wu = n => t('wUnit', { n: num(Math.round(n)) });
+      kv([[t('sParas'), `${num(St.paragraphs)} (${t('sParasS', { h: num(St.headings), l: num(St.listItems) })})`], [t('sTables'), `${num(St.tables)} (${t('sTablesS', { i: num(St.images) })})`], [t('sLinks'), `${num(St.links)} (${t('sLinksS', { f: num(St.footnotes) })})`],
+        [t('lMed'), wu(D.paraLen.median)], [t('lSentM'), D.sentLen.n >= 5 ? wu(D.sentLen.mean) : t('none')], [t('cQuotesD'), num(Ch.curlyDouble) + ' / ' + num(Ch.straightDouble)], [t('cDash'), num(Ch.emDash) + ' / ' + num(Ch.enDash)], [t('cZw'), num(Ch.zeroWidth)], [t('cMix'), num(Ch.mixedAlpha)], [t('cMd'), num(Ch.markdown)]]);
+    }
+
+    // 08 drafts
+    if (filesData.length > 1) {
+      head(t('k4') + ' · ' + t('dH'));
+      const { rows, steps } = draftRows();
+      steps.forEach(st => para('– ' + st, 9)); y += 4;
+      table([[t('thDraft'), 110, 'left'], [t('thDate'), 85, 'left'], [t('thWords'), 80, 'right'], [t('thSess'), 70, 'right'], [t('thParas'), 140, 'right']], rows);
+    }
+
+    // 09 technical
+    head(t('k5'));
+    const M = doc.meta, hide = v => (revealNames ? (v || t('none')) : (v ? '[hidden]' : t('none')));
+    kv([[t('kCreated'), M.created || t('none')], [t('kModified'), M.modified || t('none')], [t('kCreator'), hide(M.creator)], [t('kLastBy'), hide(M.lastModifiedBy)], [t('kRevision'), M.revision || t('none')], [t('kTime'), M.totalTime || t('none')],
+      [t('kApp'), [M.application, M.appVersion].filter(Boolean).join(' ') || t('none')], [t('kTemplate'), M.template || t('none')], [t('kWordsApp'), M.wordsApp || t('none')], [t('kRoot'), doc.rsidRoot || t('none')], ['Session ids found', num(S.length)]]);
+
+    const pages = pdf.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      pdf.setPage(i); logo(MX, 26, 18); setF('bold', 8.5); pdf.text('ALETHEIA', MX + 24, 39); setF('normal', 7.5, C.mute); pdf.text('Writing process report', W - MX, 39, { align: 'right' });
+      pdf.setDrawColor(...C.line); pdf.line(MX, 48, W - MX, 48);
+      setF('normal', 7.5, C.mute); pdf.text(`Page ${i} of ${pages}`, W - MX, H - 30, { align: 'right' }); pdf.text(clean('Editing traces show how text got into a file, not who wrote it or whether AI was used.'), MX, H - 30);
+    }
+    return pdf.output('blob');
+  }
+  $('btn-dl-pdf').addEventListener('click', async () => {
+    if (!filesData.length) return;
+    const btn = $('btn-dl-pdf'), st = $('status-msg'); btn.disabled = true; st.textContent = t('pdfBusy');
+    try {
+      await ensurePdfLibs(); const blob = buildPdf();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'aletheia-writing-process.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      st.textContent = t('pdfDone');
+    } catch (e) { st.textContent = t('pdfErr', { err: (e && e.message) || String(e) }); }
+    finally { btn.disabled = false; }
   });
 
   applyI18n();
