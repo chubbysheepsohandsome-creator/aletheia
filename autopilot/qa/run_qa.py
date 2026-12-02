@@ -30,6 +30,24 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_simweb.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("simweb unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP simweb unit tests (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_refnotices.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("refnotices unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP refnotices unit tests (node not installed)")
+
+# synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
+def cr_work(doi, title, fam, year, upd=()):
+    return {"DOI": doi, "title": [title], "author": [{"family": fam, "given": "J."}], "published": {"date-parts": [[year]]}, "container-title": ["Journal of Synthetic Tests"],
+            "updated-by": [{"type": ty, "DOI": nd, "source": so, "label": ty, "updated": {"date-parts": [[2024, 3, 1]]}} for ty, nd, so in upd]}
+CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and lunar sleep cycles in adults", "Smith", 2019,
+                                      [("retraction", "10.5555/rn.notice", "publisher"), ("retraction", "10.5555/rn.notice", "retraction-watch")]),
+      "10.5555/rn.clean": cr_work("10.5555/rn.clean", "A tidy study of garden snails", "Lee", 2020),
+      "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")])}
+OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
+REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
+        "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
+        "Brown, A. (2018). Concerns about rainfall maps in coastal towns. Journal of Synthetic Tests, 7, 10-20. https://doi.org/10.5555/rn.eoc\n\n"
+        "Park, M. (2021). Night-time lunar tides and sleep quality in students. Dream Journal, 1, 1-2.")
 
 def norm(s): return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", s.lower())).strip()
 def mock(route):
@@ -38,7 +56,13 @@ def mock(route):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["srsearch"][0].strip('"')
         return route.fulfill(json={"query": {"search": [{"title": "Markov chain"}] if q in norm(WIKI) else []}}, headers=H)
     if "wikipedia.org" in u: return route.fulfill(json={"query": {"pages": {"1": {"extract": WIKI}}}}, headers=H)
-    if "api.openalex.org" in u: return route.fulfill(json={"meta": {"count": 0}, "results": []}, headers=H)
+    if "api.openalex.org" in u:
+        q = urllib.parse.unquote_plus(u).lower()
+        return route.fulfill(json={"meta": {"count": 0}, "results": [OA_RETRACTED] if "search=" in q and "lunar tides" in q else []}, headers=H)
+    if "api.crossref.org/works/" in u:
+        d = urllib.parse.unquote(u.split("api.crossref.org/works/")[1].split("?")[0]).lower()
+        return route.fulfill(json={"message": CR[d]}, headers=H) if d in CR else route.fulfill(status=404, body="Resource not found.", headers=H)
+    if "api.crossref.org/works" in u: return route.fulfill(json={"message": {"items": []}}, headers=H)
     if "workers.dev" in u or "localhost:8787" in u:
         if route.request.method == "OPTIONS": return route.fulfill(status=204, headers=dict(H, **{"Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST"}))
         body = json.loads(route.request.post_data or "{}")
@@ -149,6 +173,30 @@ with sync_playwright() as p:
                   f"{len(pt)} chars, missing={[x for x in need if x not in ptn]}, leak={leak}, ext={len(reqs)}, label={lbl}")
         except Exception as e: check(f"writing process PDF {lang} x{len(files)}", False, str(e)[:160])
 
+    # 3b. reference check: retraction / concern notices from already-fetched records (mocked Crossref + OpenAlex), EN and ZH
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); txt = [cards.nth(i).inner_text() for i in range(cards.count())]
+            nb = [cards.nth(i).locator(".rn-badge").count() for i in range(cards.count())]
+            summ = pg.text_content("#rn-summary") or ""; stats = pg.text_content("#stats-row") or ""
+            if lang == "en":
+                ok = (len(txt) == 4 and nb == [1, 0, 1, 1] and "Retraction notice listed" in txt[0] and "10.5555/rn.notice" in txt[0] and "Retraction Watch data" in txt[0]
+                      and "Expression of concern listed" in txt[2] and "Only OpenAlex flags" in txt[3] and "Retraction / concern notices" in stats and "3 matched record" in summ and "Record found" in txt[0])
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+                cp = os.path.join(A.out, "references.csv"); d.value.save_as(cp); csv = open(cp, encoding="utf-8").read()
+                ok_csv = '"notices"' in csv.splitlines()[0] and "retraction 10.5555/rn.notice [retraction-watch]" in csv and "expression_of_concern" in csv and csv.count("[openalex]") == 1
+                check("reference check CSV lists notices", ok_csv, csv.splitlines()[0][-40:])
+            else:
+                ok = len(txt) == 4 and nb == [1, 0, 1, 1] and "列有撤稿声明" in txt[0] and "列有关注声明" in txt[2] and "撤稿或关注声明" in stats and "OpenAlex" in txt[3] and "有 3 条" in summ
+            check(f"reference check {lang} retraction notices", ok, f"badges={nb}, cards={len(txt)}")
+        except Exception as e: check(f"reference check {lang} retraction notices", False, str(e)[:160])
+    m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS); m.click("#btn-check")
+    m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
+    check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+
     # 4. other pages, theme, mobile
     for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html"]:
         pg = page(); pg.goto(B + f); pg.wait_for_timeout(700); check("loads " + f, len(pg.inner_text("body")) > 200)
@@ -156,7 +204,7 @@ with sync_playwright() as p:
     check("mobile no horizontal overflow", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
 
     check("no page errors", not errs, "; ".join(errs[:3]))
-    bad = [u for u in ext if not any(h in u for h in ALLOWED_EXT) and not any(h in u for h in ("wikipedia.org", "openalex.org", "workers.dev"))]
+    bad = [u for u in ext if not any(h in u for h in ALLOWED_EXT) and not any(h in u for h in ("wikipedia.org", "openalex.org", "workers.dev", "api.crossref.org"))]
     check("no unexpected external requests", not bad, ", ".join(sorted(bad)[:5]))
     b.close()
 srv.shutdown()

@@ -75,6 +75,12 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 .match-sub{font-size:12.5px;color:var(--fg-2);margin-top:3px}
 .mono{font-family:'IBM Plex Mono',monospace}
 .hidden{display:none!important}
+.b-rtr{background:rgba(206,104,86,.22);color:#e88c7b;border:1px solid rgba(206,104,86,.6);margin-left:6px}
+.b-eoc{background:rgba(201,170,96,.20);color:#e2c675;border:1px solid rgba(201,170,96,.6);margin-left:6px}
+.rn-box{margin-top:8px;border:1px solid rgba(206,104,86,.45);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--fg-2);line-height:1.5}
+.rn-box.eoc{border-color:rgba(201,170,96,.5)}
+.rn-box ul{margin:4px 0 0 18px;padding:0}
+.rn-box a{word-break:break-all}
 @media print{
   header .hdr-actions,#input-panel,.res-hdr .toolbar-grp{display:none!important}
   body{background:#fff;color:#111}
@@ -155,6 +161,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 
 <script src="mammoth.browser.min.js"></script>
 <script src="pdf.min.js"></script>
+<script src="refnotices.js"></script>
 <script>
 (() => {
   if (window.pdfjsLib) {
@@ -200,7 +207,25 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       webNote: 'Web source — check manually (domain: {d}). Websites are not fetched.',
       noMatchNote: 'No record with title similarity ≥ 0.60 found in Crossref or OpenAlex.',
       errNote: 'Network or timeout error while querying APIs.',
-      diffPrefix: 'Differs: '
+      diffPrefix: 'Differs: ',
+      rnRetracted: 'Retraction notice listed',
+      rnReinstated: 'Retraction and reinstatement listed',
+      rnConcern: 'Expression of concern listed',
+      rnExplain: 'Crossref or OpenAlex lists an update notice for this record. Open the notice to read what it says. Citing a retracted paper can be fine when the text discusses the retraction, so check how the paper is used before drawing any conclusion.',
+      rnReinstatedNote: 'A later reinstatement is also listed. Check the publisher page for the current status.',
+      rnOpenAlexNote: 'Only OpenAlex flags this record. Its retraction flag has had errors before, so check the publisher page.',
+      rnStat: 'Retraction / concern notices',
+      rnSummary: '{n} matched record(s) have a retraction, withdrawal or expression-of-concern notice. These come from the Crossref (publisher and Retraction Watch data) and OpenAlex records already fetched; no extra lookups were made. No notice here does not prove a paper was not retracted, because coverage is incomplete.',
+      rnType_retraction: 'retraction',
+      rnType_partial_retraction: 'partial retraction',
+      rnType_withdrawal: 'withdrawal',
+      rnType_removal: 'removal',
+      rnType_expression_of_concern: 'expression of concern',
+      rnType_reinstatement: 'reinstatement',
+      'rnSrc_publisher': 'publisher notice',
+      'rnSrc_retraction-watch': 'Retraction Watch data',
+      'rnSrc_title': 'the record title starts with RETRACTED or WITHDRAWN',
+      'rnSrc_openalex': 'OpenAlex retraction flag'
     },
     zh: {
       pageTitle: '参考文献核查',
@@ -240,7 +265,25 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       webNote: '网页来源 — 请人工核查（域名：{d}）。本工具不会抓取网页内容。',
       noMatchNote: 'Crossref 与 OpenAlex 中均未找到标题相似度 ≥ 0.60 的记录。',
       errNote: '请求外部接口时发生网络或超时错误。',
-      diffPrefix: '差异项：'
+      diffPrefix: '差异项：',
+      rnRetracted: '列有撤稿声明',
+      rnReinstated: '同时列有撤稿与恢复',
+      rnConcern: '列有关注声明',
+      rnExplain: 'Crossref 或 OpenAlex 为这条记录列出了更新声明。请打开声明查看具体内容。如果正文是在讨论这次撤稿，引用被撤稿的论文也可以是合理的，所以下结论前请先看论文在正文里是怎么被使用的。',
+      rnReinstatedNote: '之后还列有一条恢复声明。请到出版方页面查看目前的状态。',
+      rnOpenAlexNote: '只有 OpenAlex 标记了这条记录。它的撤稿标记以前出过错，请到出版方页面核实。',
+      rnStat: '撤稿或关注声明',
+      rnSummary: '有 {n} 条匹配记录带有撤稿、撤回或关注声明。这些信息来自已经获取的 Crossref（出版方与 Retraction Watch 数据）和 OpenAlex 记录，没有额外查询。这里没有声明并不能证明论文没有被撤稿，因为数据覆盖并不完整。',
+      rnType_retraction: '撤稿',
+      rnType_partial_retraction: '部分撤稿',
+      rnType_withdrawal: '撤回',
+      rnType_removal: '移除',
+      rnType_expression_of_concern: '关注声明',
+      rnType_reinstatement: '恢复',
+      'rnSrc_publisher': '出版方声明',
+      'rnSrc_retraction-watch': 'Retraction Watch 数据',
+      'rnSrc_title': '记录标题以 RETRACTED 或 WITHDRAWN 开头',
+      'rnSrc_openalex': 'OpenAlex 撤稿标记'
     }
   };
 
@@ -541,6 +584,13 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
   }
   const pumps = [];
 
+  const RN = window.AletheiaRefNotices || { fromCrossref: () => [], fromOpenAlex: () => [], level: () => null, openAlexOnly: () => false, describe: () => '' };
+  // Notices only count for a real match (found or close, title similarity >= 0.60).
+  function noticeLevel(r) {
+    if (!r || !r.match || !(r.status === 'verified' || r.status === 'close') || !(r.sim >= 0.6)) return null;
+    return RN.level(r.match.notices);
+  }
+
   function normCrossrefWork(item) {
     const title = Array.isArray(item.title) ? (item.title[0] || '') : (item.title || '');
     const authors = (item.author || []).map(a => [a.family, a.given].filter(Boolean).join(', '));
@@ -550,7 +600,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
                (item['published-online'] && item['published-online']['date-parts'] && item['published-online']['date-parts'][0]) || [];
     const year = dp[0] || null;
     const venue = Array.isArray(item['container-title']) ? (item['container-title'][0] || '') : (item['container-title'] || '');
-    return { source: 'Crossref', title, authors, surnames, year, venue, doi: item.DOI || '' };
+    return { source: 'Crossref', title, authors, surnames, year, venue, doi: item.DOI || '', notices: RN.fromCrossref(item) };
   }
 
   function normOpenAlexWork(item) {
@@ -563,7 +613,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
     const year = item.publication_year || null;
     const venue = (item.primary_location && item.primary_location.source && item.primary_location.source.display_name) || '';
     const doi = (item.doi || '').replace(/^https?:\/\/doi\.org\//i, '');
-    return { source: 'OpenAlex', title, authors, surnames, year, venue, doi };
+    return { source: 'OpenAlex', title, authors, surnames, year, venue, doi, notices: RN.fromOpenAlex(item) };
   }
 
   function authorMatches(entrySurname, candSurnames) {
@@ -631,6 +681,15 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       for (const c of candidates) {
         const s = titleJaccard(entry.title, c.title);
         if (s > bestSim) { bestSim = s; best = c; }
+      }
+
+      if (best && best.doi) {
+        const d = best.doi.toLowerCase(), seen = new Set(), merged = [];
+        candidates.filter(c => c.doi && c.doi.toLowerCase() === d).forEach(c => (c.notices || []).forEach(n => {
+          const k = n.type + '|' + n.doi + '|' + n.source;
+          if (!seen.has(k)) { seen.add(k); merged.push(n); }
+        }));
+        best = Object.assign({}, best, { notices: merged });
       }
 
       if (!best || bestSim < 0.6) {
@@ -729,6 +788,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
     const counts = { verified: 0, close: 0, not_found: 0, web: 0, error: 0, stopped: 0 };
     results.forEach(r => { counts[r.status] = (counts[r.status] || 0) + 1; });
 
+    const nNotices = results.filter(r => noticeLevel(r)).length;
     const sRow = $('stats-row');
     sRow.textContent = '';
     [
@@ -738,7 +798,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       [t('clsWeb'), counts.web],
       [t('clsError'), counts.error],
       [t('clsStopped'), counts.stopped]
-    ].forEach(([label, val]) => {
+    ].concat(nNotices ? [[t('rnStat'), nNotices]] : []).forEach(([label, val]) => {
       const card = document.createElement('div');
       card.className = 'stat-card';
       const k = document.createElement('div'); k.className = 'k'; k.textContent = label;
@@ -754,6 +814,18 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
     } else {
       missingNote.classList.add('hidden');
     }
+
+    let rnNote = $('rn-summary');
+    if (!rnNote) {
+      rnNote = document.createElement('div');
+      rnNote.id = 'rn-summary';
+      rnNote.className = 'notice';
+      rnNote.setAttribute('role', 'status');
+      rnNote.style.margin = '0 0 14px';
+      $('entry-list').before(rnNote);
+    }
+    rnNote.textContent = nNotices ? t('rnSummary', { n: nNotices }) : '';
+    rnNote.classList.toggle('hidden', !nNotices);
 
     const listEl = $('entry-list');
     listEl.textContent = '';
@@ -781,7 +853,15 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       if (r.entry.domain) bits.push('domain=' + r.entry.domain);
       pMeta.textContent = bits.join(' · ');
 
-      left.append(badge, rawDiv, pMeta);
+      const lvl = noticeLevel(r);
+      left.append(badge);
+      if (lvl) {
+        const rb = document.createElement('span');
+        rb.className = 'badge ' + (lvl === 'concern' ? 'b-eoc' : 'b-rtr') + ' rn-badge';
+        rb.textContent = lvl === 'concern' ? t('rnConcern') : lvl === 'reinstated' ? t('rnReinstated') : t('rnRetracted');
+        left.append(rb);
+      }
+      left.append(rawDiv, pMeta);
 
       // Right: matched record or status explanation
       const right = document.createElement('div');
@@ -841,11 +921,45 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
           dEl.textContent = t('diffPrefix') + r.diffs.join(', ');
           right.appendChild(dEl);
         }
+
+        if (lvl) right.appendChild(noticeBox(r.match.notices, lvl));
       }
 
       card.append(left, right);
       listEl.appendChild(card);
     });
+  }
+
+  function noticeBox(notices, lvl) {
+    const box = document.createElement('div');
+    box.className = 'rn-box' + (lvl === 'concern' ? ' eoc' : '');
+    const p = document.createElement('div');
+    p.textContent = t('rnExplain');
+    box.appendChild(p);
+    const ul = document.createElement('ul');
+    notices.forEach(n => {
+      const li = document.createElement('li');
+      li.append(t('rnType_' + n.type) + (n.year ? ' (' + n.year + ')' : '') + ' · ' + t('rnSrc_' + n.source));
+      if (n.doi) {
+        const a = document.createElement('a');
+        a.className = 'mono';
+        a.href = 'https://doi.org/' + encodeURI(n.doi);
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = n.doi;
+        li.append(' · ', a);
+      }
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    const extra = lvl === 'reinstated' ? t('rnReinstatedNote') : RN.openAlexOnly(notices) ? t('rnOpenAlexNote') : '';
+    if (extra) {
+      const e = document.createElement('div');
+      e.style.marginTop = '4px';
+      e.textContent = extra;
+      box.appendChild(e);
+    }
+    return box;
   }
 
   function csvCell(v) {
@@ -855,7 +969,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 
   $('btn-dl-csv').addEventListener('click', () => {
     if (!results.length) return;
-    const header = ['index', 'status', 'similarity', 'entry', 'parsed_doi', 'parsed_year', 'matched_source', 'matched_title', 'matched_authors', 'matched_year', 'matched_venue', 'matched_doi'];
+    const header = ['index', 'status', 'similarity', 'entry', 'parsed_doi', 'parsed_year', 'matched_source', 'matched_title', 'matched_authors', 'matched_year', 'matched_venue', 'matched_doi', 'notices'];
     const lines = [header.map(csvCell).join(',')];
     results.forEach((r, i) => {
       const m = r.match || {};
@@ -871,7 +985,8 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
         (m.authors || []).join('; '),
         m.year || '',
         m.venue || '',
-        m.doi || ''
+        m.doi || '',
+        noticeLevel(r) ? RN.describe(m.notices) : ''
       ].map(csvCell).join(','));
     });
     const a = document.createElement('a');
@@ -892,14 +1007,16 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       const mHtml = m
         ? `<strong>${escHtml(m.title)}</strong><br>${escHtml((m.authors || []).slice(0, 4).join('; '))} (${escHtml(m.year || '')}) — ${escHtml(m.venue || '')} [${escHtml(m.source)}, ${(r.sim * 100).toFixed(0)}%]`
         : escHtml(r.status === 'web' ? t('webNote', { d: r.entry.domain }) : t('noMatchNote'));
-      return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}</td></tr>`;
+      const lvl = noticeLevel(r);
+      const nHtml = lvl ? `<br><span class="rn">${escHtml(lvl === 'concern' ? t('rnConcern') : lvl === 'reinstated' ? t('rnReinstated') : t('rnRetracted'))}: ${escHtml(RN.describe(m.notices))}</span>` : '';
+      return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}${nHtml}</td></tr>`;
     }).join('');
 
     const doc = `<!doctype html><html><head><meta charset="utf-8"><title>ALETHEIA Reference Verification</title>
 <style>body{font-family:system-ui,sans-serif;background:#101114;color:#F2F0E9;max-width:1050px;margin:24px auto;padding:0 16px;line-height:1.55}
 h1{color:#C9B98D}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}th,td{border:1px solid #333;padding:8px;text-align:left;vertical-align:top}
-.note{border-left:3px solid #B99A5B;padding:8px 12px;background:#181A20;color:#B9B6AC}</style></head><body>
-<h1>ALETHEIA — ${escHtml(t('pageTitle'))}</h1><p class="note">${escHtml(t('cautionBox'))}</p>
+.note{border-left:3px solid #B99A5B;padding:8px 12px;background:#181A20;color:#B9B6AC}.rn{color:#e88c7b}</style></head><body>
+<h1>ALETHEIA — ${escHtml(t('pageTitle'))}</h1><p class="note">${escHtml(t('cautionBox'))}</p>${results.some(r => noticeLevel(r)) ? `<p class="note">${escHtml(t('rnSummary', { n: results.filter(r => noticeLevel(r)).length }))}</p>` : ''}
 <table><tr><th>#</th><th>Status</th><th>Submitted Reference</th><th>Matched Record</th></tr>${rows}</table></body></html>`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
