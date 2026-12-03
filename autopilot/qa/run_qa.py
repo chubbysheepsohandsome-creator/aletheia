@@ -99,6 +99,28 @@ with sync_playwright() as p:
         return re.sub(r"\s+", " ", pg.text_content("#deepPanel") or "")
     for lv, st, nm in [(None, False, "General"), ("1", True, "High"), ("2", True, "Very high")]:
         t = run(lv, st); check(f"deep scan {nm}", "%" in t and "undefined" not in t and "NaN" not in t, t[:90])
+    # 1b. accessibility (2026-12-03): live announcement, focus to results, progressbar, arrow keys in tabs and radio groups
+    try:
+        sr = pg.inner_text("#srStatus").strip(); foc = pg.evaluate("document.activeElement && document.activeElement.id")
+        pv = pg.get_attribute("#deepTrack", "aria-valuenow"); role = pg.get_attribute("#deepTrack", "role")
+        check("a11y: result announced and focus on results", "Analysis finished" in sr and foc == "resHead" and role == "progressbar" and pv and 1 <= int(pv) <= 100, f"sr={sr!r}, focus={foc}, valuenow={pv}")
+        pg.focus('.modes [data-mode="deep"]'); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(150)
+        a1 = pg.evaluate("[document.activeElement.dataset.mode, document.querySelector('.modes [data-mode=supreme]').getAttribute('aria-checked'), document.querySelector('.modes [data-mode=deep]').tabIndex]")
+        pg.keyboard.press("ArrowLeft"); pg.wait_for_timeout(150)
+        a2 = pg.evaluate("[document.activeElement.dataset.mode, document.querySelector('.modes [data-mode=deep]').getAttribute('aria-checked'), document.querySelector('#go').textContent]")
+        check("a11y: arrow keys in the mode radio group", a1 == ["supreme", "true", -1] and a2[0] == "deep" and a2[1] == "true" and "Deep" in a2[2], f"{a1} {a2}")
+        pg.focus("#tabBtnPaste"); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(150)
+        t1 = pg.evaluate("[document.activeElement.id, document.getElementById('tabBtnUpload').getAttribute('aria-selected'), getComputedStyle(document.getElementById('tab-upload')).display, document.getElementById('tabBtnPaste').tabIndex]")
+        pg.keyboard.press("Home"); pg.wait_for_timeout(150)
+        t2 = pg.evaluate("[document.activeElement.id, document.getElementById('tabBtnPaste').getAttribute('aria-selected'), getComputedStyle(document.getElementById('tab-paste')).display]")
+        check("a11y: arrow keys in the input tabs", t1 == ["tabBtnUpload", "true", "block", -1] and t2 == ["tabBtnPaste", "true", "block"], f"{t1} {t2}")
+        m2 = page(); m2.goto(B + "index.html#detect"); m2.wait_for_timeout(1000)
+        m2.fill("#input", SIMDOC); m2.click('.modes [data-mode="similarity"]'); m2.wait_for_function("!!window.AletheiaSim", timeout=20000)
+        m2.evaluate("() => { window.AletheiaSim.check = async () => { throw new Error('mock failure'); }; }"); m2.click("#go"); m2.wait_for_timeout(800)
+        mt = m2.inner_text("#msg"); st2 = m2.inner_text("#srStatus")
+        check("similarity error message renders (no raw markup) and is announced", "could not finish" in mt and "<span" not in mt and "mock failure" in mt and "could not finish" in st2, f"{mt[:80]!r} / {st2[:40]!r}")
+        m2.close()
+    except Exception as e: check("a11y checks", False, str(e)[:160])
     for m in ["v196", "seg07", "current"]:
         if pg.locator(f'#modelBar [data-model="{m}"]').count():
             pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t)
@@ -122,6 +144,7 @@ with sync_playwright() as p:
         big = pg.text_content("#simPanel .simbig"); srcs = pg.text_content("#simPanel .srcs") or ""
         check(f"similarity {lang} score", big and big.strip() not in ("0%", ""), big)
         check(f"similarity {lang} sources", "Markov" in srcs, srcs[:80].replace("\n", " "))
+        sr = pg.inner_text("#srStatus"); check(f"similarity {lang} result announced", ("Similarity check finished" if lang == "en" else "相似度检查完成") in sr, sr[:40])
         if lang == "en":
             check("similarity web source (mock relay)", "Music maths" in srcs, srcs[:120].replace("\n", " "))
             # exclude one source: recalculated without a new search, listed as excluded, then included again

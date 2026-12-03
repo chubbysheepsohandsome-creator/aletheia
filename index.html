@@ -30,6 +30,8 @@ html{scroll-padding-top:88px;scrollbar-gutter:stable}
 .tip{animation:fadein .12s linear both}
 .btn:active:not(:disabled){transform:translateY(1px)}.btn.primary:active:not(:disabled){transform:translateY(1px) scale(.992)}
 .btn:focus-visible,.iconbtn:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.tabs button:focus-visible,.modes button:focus-visible,.mb-seg button:focus-visible,.pickbtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}#resHead:focus{outline:none}
 textarea{transition:border-color .18s var(--ease),box-shadow .18s var(--ease)}textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 nav.links a,.mobile-nav a{transition:color .18s var(--ease)}
 .iconbtn{transition:background-color .18s var(--ease),border-color .18s var(--ease),transform .12s var(--ease)}.iconbtn:active{transform:scale(.95)}
@@ -711,19 +713,19 @@ table.evt td,table.sig td{vertical-align:top}
       <span class="mb-n">Switch to an earlier version to compare results. Current and Previous use the same seg-1.0 model. They differ only for texts of 150 to 299 words at High and Very high: Current checks them sentence by sentence (V1.9.7 rule), Previous uses the General thresholds as V1.9.6 did. Older is the seg-0.9 model. Only Deep Scan and Supreme use this switch.</span></div>
     <section id="inputSection">
       <div class="workbench">
-        <div class="tabs" role="tablist">
-          <button class="on" data-tab="paste" role="tab">Paste text</button><button data-tab="upload" role="tab">Upload file</button>
+        <div class="tabs" role="tablist" aria-label="Input method">
+          <button class="on" data-tab="paste" role="tab" id="tabBtnPaste" aria-selected="true" aria-controls="tab-paste">Paste text</button><button data-tab="upload" role="tab" id="tabBtnUpload" aria-selected="false" aria-controls="tab-upload" tabindex="-1">Upload file</button>
           <div class="spacer"></div>
           <select id="sample" aria-label="Load a sample">
             <option value="">Load a demo sample…</option><option value="ai">Demo: assistant-style essay</option><option value="human">Demo: casual personal writing</option>
             <option value="formal">Demo: plain lab report</option><option value="mixed">Demo: mixed document</option>
           </select>
         </div>
-        <div id="tab-paste">
+        <div id="tab-paste" role="tabpanel" aria-labelledby="tabBtnPaste">
           <div class="filechip" id="filechip"><span id="filename"></span><button id="clearFile" title="Remove file" aria-label="Remove file">×</button></div>
           <textarea id="input" placeholder="Paste the text you want to examine…"></textarea>
         </div>
-        <div id="tab-upload" style="display:none">
+        <div id="tab-upload" role="tabpanel" aria-labelledby="tabBtnUpload" style="display:none">
           <div class="drop" id="drop" tabindex="0"><strong>Drop a document here</strong><small>or click to choose · .docx, .pdf or .txt · up to 10 MB · text is extracted on your device and shown for review</small></div>
           <input type="file" id="file" accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
         </div>
@@ -754,12 +756,14 @@ table.evt td,table.sig td{vertical-align:top}
           <input type="checkbox" id="sensMode" hidden checked disabled><input type="checkbox" id="vhMode" hidden disabled>
           <p class="count" id="modeNote">Deep Scan: two trained models, window re-scoring and bootstrap re-analysis, about 10–40 seconds.</p>
         </div>
-        <div class="progress" id="deepProg" hidden><div class="ptop"><span id="deepStage">Starting…</span><span class="mono" id="deepTime">0.0 s</span></div><div class="ptrack"><div class="pfill" id="deepBar" style="width:1%;background:var(--beam)"></div></div><button class="btn small" id="deepCancel">Cancel</button></div>
+        <div class="progress" id="deepProg" hidden><div class="ptop"><span id="deepStage">Starting…</span><span class="mono" id="deepTime">0.0 s</span></div><div class="ptrack" id="deepTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="1" aria-labelledby="deepStage"><div class="pfill" id="deepBar" style="width:1%;background:var(--beam)"></div></div><button class="btn small" id="deepCancel">Cancel</button></div>
         <div class="bar"><span class="count"><b id="wc">0</b> words</span><span class="count" id="wchint"></span><span class="grow"></span>
           <button class="btn small" id="clear">Clear</button><button class="btn primary" id="go" disabled>Run Deep Scan</button></div>
       </div>
     </section>
+    <div id="srStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     <section id="results">
+      <h2 class="sr-only" id="resHead" tabindex="-1"><span class="en-i">Results</span><span class="zh-i">结果</span></h2>
       <div id="resState"></div>
       <div class="dcta" id="donateCta" hidden></div>
       <div class="panel sec simpanel" id="simPanel" hidden></div>
@@ -1770,17 +1774,37 @@ function updateCount(){
   go.disabled = n === 0;
 }
 input.addEventListener("input", updateCount);
-function showMsg(text, kind="err"){ msg.className = "msg " + kind; msg.textContent = text; }
+function showMsg(text, kind="err"){ msg.className = "msg " + kind; msg.textContent = text; announce(text); }
+// For messages built with bz(): set as HTML so the EN/ZH spans render instead of showing as markup.
+function showMsgHtml(html, kind="err"){ msg.className = "msg " + kind; msg.innerHTML = html; announce(html, true); }
+// Screen-reader announcements (role=status, visually hidden). Cleared first so a repeated message is read again.
+function announce(t, html){ const sr = document.getElementById("srStatus"); if (!sr) return; sr.textContent = ""; clearTimeout(announce._t);
+  announce._t = setTimeout(() => { if (html) sr.innerHTML = t; else sr.textContent = t; }, 60); }
+// After a run, move keyboard focus to the results heading, but only if focus was on the form (or lost), never away from elsewhere.
+function focusResults(){ const h = document.getElementById("resHead"), a = document.activeElement;
+  if (h && (!a || a === document.body || a.closest("#inputSection"))) { try { h.focus({ preventScroll: true }); } catch (e) {} } }
+function setProgress(frac){ const b = document.getElementById("deepBar"), t = document.getElementById("deepTrack"), v = Math.max(1, Math.round(frac * 100));
+  if (b) b.style.width = v + "%"; if (t) t.setAttribute("aria-valuenow", String(v)); }
 function hideMsg(){ msg.className = "msg"; msg.textContent = ""; }
 $("#sample").addEventListener("change", e => { const k = e.target.value; if (!k) return; setTab("paste"); setFile(null); input.value = SAMPLES[k]; updateCount(); hideMsg(); e.target.value = ""; showMsg("Demo samples were written for this demonstration. They show how the report works and don't measure accuracy.", "info"); });
 $("#clear").addEventListener("click", () => { input.value=""; setFile(null); updateCount(); hideMsg(); $("#results").style.display="none"; });
 
 function setTab(t){
-  $$(".tabs [data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $$(".tabs [data-tab]").forEach(b => { const on = b.dataset.tab === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; });
   $("#tab-paste").style.display = t === "paste" ? "" : "none";
   $("#tab-upload").style.display = t === "upload" ? "" : "none";
 }
 $$(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+// Keyboard: arrow keys move between radio buttons and tabs (ARIA radiogroup / tablist patterns), one Tab stop per group.
+function arrowNav(sel, item, activate){ const g = document.querySelector(sel); if (!g) return;
+  const items = () => [...g.querySelectorAll(item)].filter(x => !x.disabled && x.offsetParent !== null);
+  const sync = () => { const its = [...g.querySelectorAll(item)], on = its.find(x => x.classList.contains("on")) || its[0]; its.forEach(x => { x.tabIndex = x === on ? 0 : -1; }); };
+  g.addEventListener("keydown", (e) => { const k = e.key, its = items(), i = its.indexOf(document.activeElement); if (i < 0) return;
+    let n = -1; if (k === "ArrowRight" || k === "ArrowDown") n = (i + 1) % its.length; else if (k === "ArrowLeft" || k === "ArrowUp") n = (i - 1 + its.length) % its.length; else if (k === "Home") n = 0; else if (k === "End") n = its.length - 1;
+    if (n < 0) return; e.preventDefault(); its[n].focus(); if (activate) its[n].click(); });
+  g.addEventListener("click", () => setTimeout(sync, 0)); sync(); }
+arrowNav(".tabs[role=tablist]", "[data-tab]", true);
+arrowNav(".modes[role=radiogroup]", "[data-mode]", true); arrowNav("#modelBar .mb-seg", "[data-model]", true);
 let currentFile = null, currentMeta = {};
 const BUILD = "1.9.9"; // appended to script URLs so browsers fetch new models after an update
 { const va = document.getElementById("verApp"); if (va) va.textContent = "ALETHEIA V" + BUILD; }
@@ -2037,7 +2061,8 @@ async function saveBlob(blob, filename){
 async function runDeep(level){
   if (!input.value.trim()) return;
   const prog = $("#deepProg"), bar = $("#deepBar"), st = $("#deepStage"), el = $("#deepTime");
-  go.disabled = true; prog.hidden = false; st.textContent = "Loading Deep Scan models…"; bar.style.width = "1%";
+  go.disabled = true; prog.hidden = false; st.textContent = "Loading Deep Scan models…"; setProgress(0);
+  announce(bz("Analysis started. Progress is shown below the form.", "分析已开始。进度显示在表单下方。"), true);
   const t0 = Date.now(); const timer = setInterval(() => { el.textContent = ((Date.now() - t0) / 1000).toFixed(1) + " s"; }, 100);
   deepAbort = new AbortController();
   try {
@@ -2046,10 +2071,10 @@ async function runDeep(level){
     if (mSrc && !window[mSrc[0]]) { st.textContent = "Loading the earlier model…"; await loadScript(mSrc[1] + "?v=" + BUILD); }
     if ((modelSel === "current" || modelSel === "v196") && !window.AletheiaDeepModelSeg06) { st.textContent = "Loading the cross-check model…"; try { await loadScript("deep_model_seg06.js?v=" + BUILD); } catch (e) {} }
     const R = await window.AletheiaDeep.run(input.value, { level, student: studentOn(), sensitive: sensitiveOn(), model: modelSel, crossCheck: modelSel === "current" || modelSel === "v196", signal: deepAbort.signal,
-      onProgress: (p) => { st.textContent = p.stage; bar.style.width = Math.max(1, Math.round(p.frac * 100)) + "%"; } });
-    if (R.status !== "ok") { render(R.base); return; }
+      onProgress: (p) => { st.textContent = p.stage; setProgress(p.frac); } });
+    if (R.status !== "ok") { render(R.base); announce(bz("Analysis finished. The result is below.", "分析完成。结果在下方。"), true); focusResults(); return; }
     R.model = modelSel; const A = adaptDeep(R); last = A; lastDeep = R;
-    render(A); renderDeepPanel(R, level); saveHistory(Object.assign({}, A, { category: A.category + " · " + R.levelLabel + (modelSel === "seg07" ? " · seg-0.9" : modelSel === "v196" ? " · V1.9.6" : modelSel === "seg06" ? " · seg-0.6" : ""), aipct: R.coverage ? R.coverage.display : null }));
+    render(A); renderDeepPanel(R, level); announce(bz("Analysis finished. The report is below.", "分析完成。报告在下方。"), true); focusResults(); saveHistory(Object.assign({}, A, { category: A.category + " · " + R.levelLabel + (modelSel === "seg07" ? " · seg-0.9" : modelSel === "v196" ? " · V1.9.6" : modelSel === "seg06" ? " · seg-0.6" : ""), aipct: R.coverage ? R.coverage.display : null }));
     if (level === "supreme") await buildPdf(R);
   } catch (e) {
     if (e && e.message === "cancelled") showMsg("Deep Scan cancelled.", "info");
@@ -2082,7 +2107,8 @@ input.addEventListener("input", () => { if (mode === "similarity") { clearTimeou
 async function runSim(){
   if (!input.value.trim()) return;
   const prog = $("#deepProg"), bar = $("#deepBar"), st = $("#deepStage"), el = $("#deepTime");
-  go.disabled = true; prog.hidden = false; st.textContent = "Loading the similarity checker…"; bar.style.width = "1%";
+  go.disabled = true; prog.hidden = false; st.textContent = "Loading the similarity checker…"; setProgress(0);
+  announce(bz("Similarity check started. Progress is shown below the form.", "相似度检查已开始。进度显示在表单下方。"), true);
   const t0 = Date.now(); const timer = setInterval(() => { el.textContent = ((Date.now() - t0) / 1000).toFixed(1) + " s"; }, 100);
   deepAbort = new AbortController();
   try {
@@ -2090,11 +2116,12 @@ async function runSim(){
     let docxXml = null;
     if (docxSrc && input.value.trim() === (docxSrc.text || "").trim()) { try { if (!window.AletheiaDocx) await loadScript("docx.js?v=" + BUILD); docxXml = (await window.AletheiaDocx.unzip(docxSrc.buf, ["word/document.xml"]))["word/document.xml"] || null; } catch (e) {} }
     const R = await window.AletheiaSim.check(input.value, { online: $("#simOnline").checked, useLibrary: $("#simLib").checked, signal: deepAbort.signal, docxXml, webSearch: window.ALETHEIA_WEB_SEARCH || null,
-      onProgress: (p) => { st.textContent = p.stage; bar.style.width = Math.max(1, Math.round(p.frac * 100)) + "%"; } });
+      onProgress: (p) => { st.textContent = p.stage; setProgress(p.frac); } });
     R.file = currentFile || ""; lastSim = R; simPdfBlob = null; simFilters.excludeSources = []; renderSim(true);
+    announce(bz("Similarity check finished. The report is below.", "相似度检查完成。报告在下方。"), true); focusResults();
   } catch (e) {
     if (e && e.message === "cancelled") showMsg("Similarity check cancelled.", "info");
-    else { console.error(e); showMsg(bz("The similarity check could not finish: ", "相似度检查没能完成：") + esc(e && e.message ? e.message : "unknown error") + bz(". Please try again.", "。请再试一次。")); }
+    else { console.error(e); showMsgHtml(bz("The similarity check could not finish: ", "相似度检查没能完成：") + esc(e && e.message ? e.message : "unknown error") + bz(". Please try again.", "。请再试一次。")); }
   } finally { clearInterval(timer); prog.hidden = true; go.disabled = false; go.textContent = MODE_LABEL[mode]; updateCount(); }
 }
 function renderSim(scroll){
@@ -2740,7 +2767,7 @@ var ZH = {
 "Open email to send":"打开邮件发送","Copy instead":"改为复制","Date":"日期","Source":"来源","Words":"词数","AI-like prose":"AI 式正文","Assessment":"评估","Pasted text":"粘贴的文字","Clear history":"清空历史",
 "Create account":"注册","Sign out":"退出登录","Your account":"你的账号","Name":"名字","Email":"邮箱","Password":"密码","Close":"关闭","Account":"账号"
 };
-var ZH_ATTR = {"Account":"账号","Detection level":"检测档位","Paste the text you want to examine…":"粘贴你想检查的文字…","Switch light or dark theme":"切换深色/浅色","Switch theme":"切换主题","Load a sample":"载入示例","Remove file":"移除文件","Analysis depth":"分析深度","ALETHEIA home":"ALETHEIA 首页","Donate this article":"捐献这篇文章","Formula lines are shown but not scored":"公式行只显示、不计分","Optional comment (please don't paste your text here)":"可选备注（请不要在这里粘贴你的文字）"};
+var ZH_ATTR = {"Account":"账号","Detection level":"检测档位","Paste the text you want to examine…":"粘贴你想检查的文字…","Switch light or dark theme":"切换深色/浅色","Switch theme":"切换主题","Load a sample":"载入示例","Remove file":"移除文件","Analysis depth":"分析深度","Input method":"输入方式","ALETHEIA home":"ALETHEIA 首页","Donate this article":"捐献这篇文章","Formula lines are shown but not scored":"公式行只显示、不计分","Optional comment (please don't paste your text here)":"可选备注（请不要在这里粘贴你的文字）"};
 var ZH2 = {
 "01 · Result":"01 · 结果","Insufficient evidence":"证据不足","Unsupported language":"不支持的语言","Not enough prose to assess":"可评估的正文不够","This text can't be assessed yet":"暂时无法评估这段文字",
 "Demo samples were written for this demonstration. They show how the report works and don't measure accuracy.":"示例文字是为演示编写的，只用来展示报告的样子，不代表准确率。",
