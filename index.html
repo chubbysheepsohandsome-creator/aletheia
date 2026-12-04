@@ -2179,7 +2179,7 @@ function renderSim(scroll){
     const b = $("#simPdf"); b.disabled = true;
     try { await ensureDeep(true); const blob = A.pdf(R, A.summarise(R, simFilters), { file: R.file, version: BUILD, date: new Date(R.at).toLocaleString(), webSearch: !!window.ALETHEIA_WEB_SEARCH });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `ALETHEIA-similarity-${(R.file || "text").replace(/\.[^.]+$/, "").replace(/[^\w\-]+/g, "_").slice(0, 40)}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    } catch (e) { showMsg(bz("Could not build the PDF: ", "无法生成 PDF：") + esc(e.message)); } finally { b.disabled = false; }
+    } catch (e) { showMsgHtml(bz("Could not build the PDF: ", "无法生成 PDF：") + esc(e && e.message ? e.message : "unknown error")); } finally { b.disabled = false; }
   });
   $("#simSave").addEventListener("click", async () => {
     try { await A.libSave(R.file || ("Pasted text " + new Date(R.at).toLocaleDateString()), R.P.text); $("#simSaveMsg").innerHTML = bz("Saved on this device. Later checks with “Compare with documents saved on this device” will include it.", "已保存在本机。之后勾选“和本机保存的文档比较”时会包括它。"); simLibInfo(); }
@@ -2772,7 +2772,7 @@ var ZH2 = {
 "01 · Result":"01 · 结果","Insufficient evidence":"证据不足","Unsupported language":"不支持的语言","Not enough prose to assess":"可评估的正文不够","This text can't be assessed yet":"暂时无法评估这段文字",
 "Demo samples were written for this demonstration. They show how the report works and don't measure accuracy.":"示例文字是为演示编写的，只用来展示报告的样子，不代表准确率。",
 "That file is larger than 10 MB. Please upload a smaller file or paste the text.":"文件超过 10 MB。请上传更小的文件，或直接粘贴文字。",
-"Old .doc files aren't supported. Please save as .docx or PDF.":"不支持旧版 .doc 文件。请另存为 .docx 或 PDF。","Unsupported file type. Use .txt, .docx or .pdf.":"不支持这种文件类型。请使用 .txt、.docx 或 .pdf。",
+"Old .doc files aren't supported. Please save as .docx or PDF.":"不支持旧版 .doc 文件。请另存为 .docx 或 PDF。","Unsupported file type. Use .txt, .docx or .pdf.":"不支持这种文件类型。请使用 .txt、.docx 或 .pdf。","PDFs over 200 pages aren't supported in the free version.":"免费版不支持超过 200 页的 PDF。",
 "This doesn't look like a valid PDF.":"这不像是有效的 PDF 文件。","Almost no text was found. This PDF may be a scanned image. Scanned PDFs need OCR, which the free version doesn't do.":"几乎没有找到文字。这个 PDF 可能是扫描图片，需要文字识别（OCR），免费版不支持。",
 "This doesn't look like a valid .docx file.":"这不像是有效的 .docx 文件。","This file appears to be binary, not plain text.":"这个文件似乎是二进制文件，不是纯文本。","Could not read that file.":"无法读取这个文件。",
 "Loading Deep Scan models…":"正在加载深度扫描模型…","Deep Scan cancelled.":"深度扫描已取消。","Building PDF report…":"正在生成 PDF 报告…","Download PDF report":"下载 PDF 报告","Building annotated copy…":"正在生成标注副本…",
@@ -2860,6 +2860,7 @@ var RX2 = [
  [/^Mode: (.+)$/, "模式：$1"],
  [/^Saved\. All (\d+) flagged sentences? highlighted\.$/, "已保存。$1 个被标记的句子全部已标注。"],
  [/^Saved\. (\d+) of (\d+) flagged sentences highlighted; (\d+) could not be placed exactly .*$/, "已保存。$2 个被标记的句子中有 $1 个已标注；$3 个无法精确定位（公式、文本框或修订记录），只在本页和 PDF 中显示。"],
+ [/^Deep Scan could not finish: (.*)\. Please try again, or try a shorter extract\.$/, function(m,a){ return "深度扫描未能完成：" + (a === "unknown error" ? "未知错误" : a) + "。请重试，或改用更短的片段。"; }],
  [/^Deep Scan could not finish: (.*)$/, "深度扫描未能完成：$1"],
  [/^Email opened\. Attach (.+) \(drag it in or use the paperclip\) and press Send\.$/, "邮件已打开。请附上 $1（拖进去或用回形针），然后点发送。"],
  [/^If no email app opened, use "Copy instead" and send it to (.+)\.$/, "如果没有打开邮件应用，请点“改为复制”，然后发送到 $1。"],

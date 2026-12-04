@@ -34,6 +34,10 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_refnotices.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("refnotices unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP refnotices unit tests (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_i18n.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("EN/ZH audit (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+except FileNotFoundError: print("SKIP EN/ZH audit (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -171,6 +175,17 @@ with sync_playwright() as p:
                 t = " ".join((x.extract_text() or "") for x in PdfReader(sp).pages); check("similarity PDF", "undefined" not in t and "NaN" not in t and "Sources" in t, f"{len(t)} chars")
             except Exception as e: check("similarity PDF", False, str(e)[:120])
             pg.click('.modes [data-mode="deep"]'); pg.wait_for_timeout(300); check("mode switch hides similarity panel", pg.is_hidden("#simPanel"))
+        if lang == "zh":
+            # 2026-12-04: a failed similarity PDF showed raw <span> markup (bilingual text set as plain text)
+            try:
+                pg.evaluate("() => { const S = window.AletheiaSim; S._pdf = S.pdf; S.pdf = () => { throw new Error('mock pdf failure'); }; }")
+                pg.click("#simPdf"); pg.wait_for_function("() => /mock pdf failure/.test(document.getElementById('msg').textContent)", timeout=60000)
+                mt = pg.inner_text("#msg"); pg.evaluate("() => { const S = window.AletheiaSim; S.pdf = S._pdf; }")
+                check("similarity PDF error renders in ZH (no raw markup)", "无法生成 PDF" in mt and "<span" not in mt and "Could not build" not in mt, mt[:60])
+            except Exception as e: check("similarity PDF error renders in ZH (no raw markup)", False, str(e)[:160])
+            # 2026-12-04: the Deep Scan error used to stay half English in ZH
+            pg.evaluate("() => { const m = document.getElementById('msg'); m.hidden = false; m.textContent = 'Deep Scan could not finish: unknown error. Please try again, or try a shorter extract.'; }"); pg.wait_for_timeout(200)
+            mt = pg.inner_text("#msg"); check("Deep Scan error message fully in ZH", "深度扫描未能完成" in mt and "未知错误" in mt and not re.search(r"[A-Za-z]{3,}", mt), mt[:60])
 
     # 3. writing process page with fixtures
     os.makedirs(os.path.join(HERE, "fx"), exist_ok=True)
