@@ -1,7 +1,7 @@
 // Static EN/ZH audit for the tool pages and the detector page (no browser, no network).
 // Run: node autopilot/qa/test_i18n.js [site_dir]
 // Checks (added 2026-12-04):
-//  1. process.html, references.html, similarity.html: the I18N dictionary has the same keys in EN and ZH,
+//  1. process.html, references.html, similarity.html, readability.html (added 2026-12-05): the I18N dictionary has the same keys in EN and ZH,
 //     the same {placeholders} in both (except English-only {pl…}/{v}), every ZH string has Chinese characters (or is on a short allowlist),
 //     and every t('key') / data-i18n key used on the page exists in EN.
 //  2. All pages: bilingual HTML (bz(...) or "<span class=en-i>") is never put into textContent or showMsg(),
@@ -32,7 +32,7 @@ const placeholders = (s) => [...new Set(String(s).match(/\{[a-z0-9_]+\}/gi) || [
 const EN_ONLY = /^\{(pl[a-z0-9]*|v)\}$/;
 const enPlaceholders = (s) => placeholders(s).split(",").filter((x) => x && !EN_ONLY.test(x)).join(",");
 
-for (const page of ["process.html", "references.html", "similarity.html"]) {
+for (const page of ["process.html", "references.html", "similarity.html", "readability.html"]) {
   const src = read(page);
   const body = extractObject(src, "const I18N = {");
   t(page + ": I18N dictionary found", () => assert.ok(body, "no I18N object"));
@@ -62,7 +62,7 @@ for (const page of ["process.html", "references.html", "similarity.html"]) {
 
 t("no bilingual markup is set as plain text on any page", () => {
   const bad = [];
-  for (const page of ["index.html", "process.html", "references.html", "similarity.html"]) {
+  for (const page of ["index.html", "process.html", "references.html", "similarity.html", "readability.html"]) {
     read(page).split("\n").forEach((line, i) => {
       if (/showMsg\(\s*bz\(/.test(line) || /\.(textContent|innerText)\s*=\s*[^;]*\bbz\(/.test(line) || /\.(textContent|innerText)\s*=\s*[^;]*class=["']?(en|zh)-i/.test(line)) bad.push(page + ":" + (i + 1));
     });

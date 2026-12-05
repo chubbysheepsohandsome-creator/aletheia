@@ -452,7 +452,7 @@ footer{border-top:1px solid var(--line)}
 .zh-v{display:none}html[lang="zh-CN"] .zh-v{display:block}html[lang="zh-CN"] .en-v{display:none}
 .mrow{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
 
-.toolgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:10px 0 80px}
+.toolgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:10px 0 80px}
 @media (max-width:980px){.toolgrid{grid-template-columns:1fr}}
 .toolcard{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:26px 26px 22px;transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)}
 .toolcard:hover{border-color:color-mix(in srgb,var(--accent) 45%,transparent);transform:translateY(-2px)}
@@ -788,19 +788,21 @@ table.evt td,table.sig td{vertical-align:top}
 <!-- ================= TOOLS ================= -->
 <main class="page" id="p-tools"><div class="wrap">
 <div class="en-v">
-  <div class="page-head"><p class="eyebrow">Tools</p><h1>More ways to look at a document.</h1><p>Three separate tools that sit beside the detector. Like the detector, they show observations for a person to review. None of them can prove who wrote a text.</p></div>
+  <div class="page-head"><p class="eyebrow">Tools</p><h1>More ways to look at a document.</h1><p>Four separate tools that sit beside the detector. Like the detector, they show observations for a person to review. None of them can prove who wrote a text.</p></div>
   <div class="toolgrid">
     <a class="toolcard" href="similarity.html"><span class="tc-n">01</span><h2>Similarity Check</h2><p>Compare a set of documents with each other (for example a class set of essays), or one submission with sources you add yourself, such as the readings. Every pair is compared word for word and matching passages are highlighted side by side. Matches show shared wording, not misconduct: quotations, common phrases and shared task instructions also match.</p><span class="tc-foot"><span class="tc-chip ok"><i></i>Runs in your browser</span><span class="btn small">Open <span class="arr">→</span></span></span></a>
     <a class="toolcard" href="process.html"><span class="tc-n">02</span><h2>Writing Process</h2><p>Reads the editing history Word keeps inside a .docx file and explains it in plain language: how much editing history there is, a timeline of editing sessions, a paragraph map, and what changed between drafts. File and author names are hidden by default. Pasting the text into a new file, Google Docs exports or some “Save as” formats remove this history, so treat it as a starting point for a conversation, never as proof.</p><span class="tc-foot"><span class="tc-chip ok"><i></i>Runs in your browser</span><span class="btn small">Open <span class="arr">→</span></span></span></a>
     <a class="toolcard" href="references.html"><span class="tc-n">03</span><h2>Reference Check</h2><p>Splits a reference list and looks each entry up in Crossref and OpenAlex, two public scholarly databases, to see whether the cited work exists and matches the details given. Only the reference entries are sent (plus an email if you choose to enter one, to Crossref only), and only after you press the check button. Your document is not sent. Like any website, these services also see your IP address. Books, reports, very new work and non-English work are often missing, so “Not found” means “check it yourself”, not “fabricated”.</p><span class="tc-foot"><span class="tc-chip net"><i></i>Looks up references online, after you agree</span><span class="btn small">Open <span class="arr">→</span></span></span></a>
+    <a class="toolcard" href="readability.html"><span class="tc-n">04</span><h2>Readability Profile</h2><p>A writing aid for drafts: shows how long the sentences are, lists the longest ones, marks sentences over a limit you choose, and gives the Flesch Reading Ease and Flesch-Kincaid grade for English. Chinese text is measured in characters per sentence. It does not detect AI writing and is not part of the detector score; readability formulas only count lengths, so they cannot judge clarity.</p><span class="tc-foot"><span class="tc-chip ok"><i></i>Runs in your browser</span><span class="btn small">Open <span class="arr">→</span></span></span></a>
   </div>
 </div>
 <div class="zh-v" lang="zh-CN">
-  <div class="page-head"><p class="eyebrow">工具</p><h1>从更多角度看一份文档。</h1><p>检测器旁边的三个独立工具。和检测器一样，它们只给出需要由人来判断的观察结果，都不能证明文本是谁写的。</p></div>
+  <div class="page-head"><p class="eyebrow">工具</p><h1>从更多角度看一份文档。</h1><p>检测器旁边的四个独立工具。和检测器一样，它们只给出需要由人来判断的观察结果，都不能证明文本是谁写的。</p></div>
   <div class="toolgrid">
     <a class="toolcard" href="similarity.html"><span class="tc-n">01</span><h2>相似度检查</h2><p>把一组文档互相比较（例如全班的作文），或者把一份作业和你自己加入的来源（例如阅读材料）比较。每一对文档都逐词比较，相同的段落会并排高亮。匹配只说明用词相同，不代表学术不端：引语、常见说法和相同的任务要求也会匹配。</p><span class="tc-foot"><span class="tc-chip ok"><i></i>在浏览器里运行</span><span class="btn small">打开 <span class="arr">→</span></span></span></a>
     <a class="toolcard" href="process.html"><span class="tc-n">02</span><h2>写作过程</h2><p>读取 Word 在 .docx 文件里保存的编辑记录，并用大白话解释：编辑记录有多少、编辑会话时间线、段落地图，以及草稿之间改了什么。文件名和作者名默认隐藏。把文字粘贴到新文件、从 Google Docs 导出或某些“另存为”格式都会清除这些记录，所以只能作为沟通的起点，不能作为证据。</p><span class="tc-foot"><span class="tc-chip ok"><i></i>在浏览器里运行</span><span class="btn small">打开 <span class="arr">→</span></span></span></a>
     <a class="toolcard" href="references.html"><span class="tc-n">03</span><h2>参考文献核查</h2><p>拆分参考文献列表，并在 Crossref 和 OpenAlex 这两个公开学术数据库里逐条查找，看被引用的作品是否存在、信息是否一致。只有在你点击核查按钮后，才会发送参考文献条目（如果你填写了邮箱，邮箱只发给 Crossref）；你的文档不会被发送。和任何网站一样，这些服务也会看到你的 IP 地址。图书、报告、很新的作品和非英文作品常常不在这些数据库里，所以“未找到”的意思是“请自己核对”，不是“编造”。</p><span class="tc-foot"><span class="tc-chip net"><i></i>经你同意后在线查询参考文献</span><span class="btn small">打开 <span class="arr">→</span></span></span></a>
+    <a class="toolcard" href="readability.html"><span class="tc-n">04</span><h2>易读性概况</h2><p>给草稿用的写作辅助工具：显示句子有多长，列出最长的句子，标出超过你设定上限的句子，并给出英文的 Flesch 易读度和 Flesch-Kincaid 年级。中文按每句字数计算。它不检测 AI 写作，也不计入检测器的分数；易读性公式只统计长度，无法判断文字是否清楚。</p><span class="tc-foot"><span class="tc-chip ok"><i></i>在浏览器里运行</span><span class="btn small">打开 <span class="arr">→</span></span></span></a>
   </div>
 </div>
 </div></main>

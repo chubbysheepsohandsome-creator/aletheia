@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALETHEIA — Readability Profile</title>
+<meta name="description" content="Sentence-length profile and readability scores for a draft, in your browser. A writing aid, not an AI detector.">
+<style>
+@font-face{font-family:'Inter';src:url('inter-latin-400-normal.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Inter';src:url('inter-latin-500-normal.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Inter';src:url('inter-latin-600-normal.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
+*{box-sizing:border-box}
+a{color:var(--accent)}
+.hidden{display:none!important}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.grid-2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px}
+@media(max-width:860px){.grid-2{grid-template-columns:minmax(0,1fr)}}
+textarea{min-height:240px;resize:vertical}
+.opt-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.opt-row label{font-size:13px;color:var(--fg-2)}
+.opt-row input[type=number]{width:90px}
+.opt-row select{width:auto;min-width:170px}
+.hint{font-size:12.5px;color:var(--fg-3);margin-top:8px;line-height:1.55}
+.status{font:400 12px var(--mono);color:var(--fg-3);min-height:1em}
+.stat-card .s{font-size:12px;color:var(--fg-3);margin-top:3px}
+#rd-stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.rd-notes p{margin:0 0 6px}
+.hist{width:100%;height:auto;display:block}
+.hist text{font:500 11px var(--mono);fill:var(--fg-2)}
+.hist .bar{fill:var(--accent)}
+.hist .bar.over{fill:var(--warn)}
+.hist .ax{stroke:var(--line-2)}
+.long-list{margin:0;padding-left:20px}
+.long-list li{margin:0 0 10px;line-height:1.55}
+.long-list .ln{font:500 11.5px var(--mono);color:var(--fg-3);margin-left:6px;white-space:nowrap}
+.doc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px 18px;line-height:1.8;max-height:560px;overflow:auto;overflow-wrap:anywhere}
+.doc p{margin:0 0 12px}
+.rl-long{background:color-mix(in srgb,var(--warn) 18%,transparent);text-decoration:underline dotted var(--warn) 2px;text-underline-offset:4px;border-radius:3px}
+.rl-vlong{background:color-mix(in srgb,var(--bad) 20%,transparent);text-decoration:underline double var(--bad) 2px;text-underline-offset:4px;border-radius:3px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin:0 0 10px}
+.legend span span{padding:1px 6px}
+@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar,.hist .bar.over{fill:CanvasText}}
+@media print{#input-panel,.no-print{display:none!important}.doc{max-height:none;overflow:visible}}
+</style>
+<script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>.zh-i{display:none}html[lang="zh-CN"] .zh-i{display:inline}html[lang="zh-CN"] .en-i{display:none}</style>
+<link rel="stylesheet" href="tools.css?v=1.9.9">
+</head>
+<body>
+<header class="top"><div class="bar">
+  <a class="brand" href="index.html#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.9</small></a>
+  <nav aria-label="Main"><a href="index.html#detect"><span class="en-i">Detect</span><span class="zh-i">检测</span></a><a href="index.html#tools" class="on"><span class="en-i">Tools</span><span class="zh-i">工具</span></a><a href="index.html#technology"><span class="en-i">Technology</span><span class="zh-i">技术</span></a><a href="index.html#research"><span class="en-i">Research</span><span class="zh-i">研究</span></a><a href="index.html#changelog"><span class="en-i">Changelog</span><span class="zh-i">更新日志</span></a><a href="index.html#history"><span class="en-i">History</span><span class="zh-i">历史</span></a></nav>
+  <div class="hdr-actions"><button class="iconbtn" id="btn-lang" type="button" aria-label="Switch language / 切换语言">中文</button><button class="iconbtn" id="btn-theme" type="button" aria-label="Switch light or dark theme"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg></button></div>
+</div></header>
+<div class="wrap">
+  <section class="page-head">
+    <p class="eyebrow"><span class="en-i">ALETHEIA Tools · Readability Profile</span><span class="zh-i">ALETHEIA 工具 · 易读性概况</span></p>
+    <h1><span class="en-i">See how long your sentences are.</span><span class="zh-i">看看你的句子有多长。</span></h1>
+    <p class="lede"><span class="en-i">Paste a draft to see a sentence-length profile, the longest sentences, and two classic readability scores for English. Use it to find sentences a reader may need to read twice. It is a writing aid, not a judgement about the writer.</span><span class="zh-i">粘贴一份草稿，查看句子长度概况、最长的句子，以及两个经典的英文易读性分数。可以用它找出读者可能要读两遍的句子。这是写作辅助工具，不是对作者的评判。</span></p>
+    <div class="chips"><span class="hchip"><i></i><span class="en-i">Runs in your browser</span><span class="zh-i">在浏览器里运行</span></span><span class="hchip"><i></i><span class="en-i">No network requests</span><span class="zh-i">不发送任何网络请求</span></span></div>
+  </section>
+
+  <section id="input-panel" class="panel">
+    <div class="grid-2">
+      <div>
+        <h2 data-i18n="inTitle">1. Text</h2>
+        <textarea id="rd-text" placeholder="Paste the text here…" data-i18n-ph="textPh" aria-label="Text to analyse"></textarea>
+        <div class="opt-row">
+          <label for="rd-lang" data-i18n="langLabel">Count as</label>
+          <select id="rd-lang"><option value="auto" data-i18n="optAuto">Automatic</option><option value="en" data-i18n="optEn">English (words)</option><option value="zh" data-i18n="optZh">Chinese (characters)</option></select>
+          <label for="rd-limit" data-i18n="limitLabel">Mark sentences longer than</label>
+          <input type="number" id="rd-limit" min="5" max="200" step="1" aria-describedby="rd-limit-hint">
+          <span id="rd-unit" style="font-size:13px;color:var(--fg-2)"></span>
+        </div>
+        <div class="hint" id="rd-limit-hint" data-i18n="limitHint">Leave empty for the default: 25 words for English (GOV.UK guidance) or 50 characters for Chinese (a rough guide). It is a rule of thumb, not a rule: a long sentence can be clear and a short one can be confusing.</div>
+        <div class="opt-row">
+          <button class="btn btn-primary" id="btn-run" type="button" data-i18n="runBtn">Analyse</button>
+          <button class="btn" id="btn-clear" type="button" data-i18n="clearBtn">Clear</button>
+          <span id="rd-status" class="status" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+      <div>
+        <h2 data-i18n="fileTitle">Or add a file</h2>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Add a .txt or .docx file">
+          <strong data-i18n="dropTitle">Drop a .txt or .docx file here</strong>
+          <p data-i18n="dropSub">or click to choose one. The file is read in your browser.</p>
+          <input type="file" id="file-input" accept=".txt,.docx,text/plain" class="hidden">
+        </div>
+        <div class="notice" style="margin-top:16px" data-i18n="aboutBox">This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser: this page makes no network requests.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results-panel" class="panel hidden" aria-labelledby="res-title">
+    <h2 id="res-title" tabindex="-1" data-i18n="resTitle">2. Profile</h2>
+    <p class="status" id="rd-detected"></p>
+    <div class="stats-row" id="rd-stats"></div>
+    <div class="notice rd-notes" id="rd-notes"></div>
+    <div class="grid-2">
+      <div>
+        <h2 style="font-size:20px" data-i18n="histTitle">Sentence lengths</h2>
+        <div id="rd-hist"></div>
+        <div class="hint" data-i18n="histOver">Hatched orange bars are longer than your limit.</div>
+      </div>
+      <div>
+        <h2 style="font-size:20px" data-i18n="longTitle">Longest sentences</h2>
+        <ol class="long-list" id="rd-longest"></ol>
+      </div>
+    </div>
+    <h2 style="font-size:20px;margin-top:18px" data-i18n="docTitle">Your text with long sentences marked</h2>
+    <div class="legend" aria-hidden="true"><span><span class="rl-long" data-i18n="legLong">Over the limit</span></span><span><span class="rl-vlong" data-i18n="legVLong">Well over the limit (more than 1.4 times)</span></span></div>
+    <div class="doc" id="rd-doc"></div>
+    <div class="opt-row no-print"><button class="btn" type="button" onclick="window.print()" data-i18n="printBtn">Print</button></div>
+  </section>
+</div>
+<footer class="tool-foot"><span>ALETHEIA V1.9.9 · <span class="en-i">Evidence, never a verdict.</span><span class="zh-i">只给证据，不下结论。</span></span><span><a href="index.html#tools"><span class="en-i">All tools</span><span class="zh-i">全部工具</span></a> · <a href="similarity.html"><span class="en-i">Similarity Check</span><span class="zh-i">相似度检查</span></a> · <a href="process.html"><span class="en-i">Writing Process</span><span class="zh-i">写作过程</span></a> · <a href="references.html"><span class="en-i">Reference Check</span><span class="zh-i">参考文献核查</span></a> · <a href="readability.html"><span class="en-i">Readability Profile</span><span class="zh-i">易读性概况</span></a></span></footer>
+
+<script src="readtext.js"></script>
+<script>
+(() => {
+  const I18N = {
+    en: {
+      inTitle: '1. Text',
+      textPh: 'Paste the text here…',
+      langLabel: 'Count as',
+      optAuto: 'Automatic',
+      optEn: 'English (words)',
+      optZh: 'Chinese (characters)',
+      limitLabel: 'Mark sentences longer than',
+      limitHint: 'Leave empty for the default: 25 words for English (GOV.UK guidance) or 50 characters for Chinese (a rough guide). It is a rule of thumb, not a rule: a long sentence can be clear and a short one can be confusing.',
+      unitWords: 'words',
+      unitChars: 'characters',
+      runBtn: 'Analyse',
+      clearBtn: 'Clear',
+      printBtn: 'Print',
+      fileTitle: 'Or add a file',
+      dropTitle: 'Drop a .txt or .docx file here',
+      dropSub: 'or click to choose one. The file is read in your browser.',
+      aboutBox: 'This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser: this page makes no network requests.',
+      emptyMsg: 'Paste some text or add a file first.',
+      noSentences: 'No sentences found in this text.',
+      fileType: 'Only .txt and .docx files are supported.',
+      fileErr: 'Could not read this file: {e}',
+      fileLoaded: 'File loaded. Press Analyse.',
+      reading: 'Reading the file…',
+      ready: 'Profile ready: {n} sentences.',
+      resTitle: '2. Profile',
+      detEn: 'Counted as English: lengths in words.',
+      detZh: 'Counted as Chinese: lengths in characters (Latin words count as one each).',
+      stSent: 'Sentences',
+      stWords: 'Words',
+      stChars: 'Characters',
+      stPara: 'Paragraphs',
+      stMean: 'Average sentence',
+      stMedian: 'Median sentence',
+      stLongest: 'Longest sentence',
+      stLong: 'Over the limit',
+      stLongSub: 'limit {n}; {m} well over',
+      stFre: 'Flesch Reading Ease',
+      stFk: 'Flesch-Kincaid grade',
+      fkSub: 'US school grade (approximate)',
+      nWords: '{n} words',
+      nChars: '{n} chars',
+      band_veryEasy: 'Very easy',
+      band_easy: 'Easy',
+      band_fairlyEasy: 'Fairly easy',
+      band_standard: 'Standard',
+      band_fairlyDifficult: 'Fairly difficult',
+      band_difficult: 'Difficult',
+      band_veryDifficult: 'Very difficult',
+      noteFormula: 'Both scores use only words per sentence and syllables per word ({s} on average, counted with an estimate). Higher Reading Ease means easier text; the grade is a rough US school year. Technical words, names and citations push the scores towards “difficult” even when the writing is clear.',
+      noteZh: 'There is no widely agreed readability formula for Chinese, so no score or grade is shown. Sentence length in characters is still a useful guide.',
+      noteShort: 'Short text: one sentence can change the averages and scores a lot. Use them with care.',
+      noteSplit: 'Sentences are split at end punctuation and at heading-like lines. Abbreviations, lists and tables can be split oddly, so check the marked text below.',
+      histTitle: 'Sentence lengths',
+      histOver: 'Hatched orange bars are longer than your limit.',
+      histAria: 'Bar chart of sentence lengths in {u}: {list}.',
+      histAxis: 'Sentence length ({u})',
+      longTitle: 'Longest sentences',
+      noLong: 'No sentence is over the limit.',
+      docTitle: 'Your text with long sentences marked',
+      legLong: 'Over the limit',
+      legVLong: 'Well over the limit (more than 1.4 times)',
+      srLong: '(long sentence, {n})',
+      srVLong: '(very long sentence, {n})'
+    },
+    zh: {
+      inTitle: '1. 文本',
+      textPh: '在这里粘贴文本……',
+      langLabel: '计数方式',
+      optAuto: '自动',
+      optEn: '英文（按词）',
+      optZh: '中文（按字）',
+      limitLabel: '标出长度超过',
+      limitHint: '留空则使用默认值：英文 25 个词（参考 GOV.UK 写作指南），中文 50 个字（粗略参考）。这只是经验法则，不是硬性规定：长句也可以很清楚，短句也可能让人困惑。',
+      unitWords: '个词',
+      unitChars: '个字',
+      runBtn: '分析',
+      clearBtn: '清空',
+      printBtn: '打印',
+      fileTitle: '或者添加文件',
+      dropTitle: '把 .txt 或 .docx 文件拖到这里',
+      dropSub: '或点击选择文件。文件只在你的浏览器里读取。',
+      aboutBox: '这是写作辅助工具。它不检测 AI 写作，也不计入 ALETHEIA 的分数。易读性公式只统计句子长度和（估算的）音节数，无法判断文字是否清楚、准确，或是否适合读者。你的文本留在浏览器里：这个页面不发送任何网络请求。',
+      emptyMsg: '请先粘贴文本或添加文件。',
+      noSentences: '这段文本里没有找到句子。',
+      fileType: '只支持 .txt 和 .docx 文件。',
+      fileErr: '无法读取这个文件：{e}',
+      fileLoaded: '文件已载入。请点击“分析”。',
+      reading: '正在读取文件……',
+      ready: '概况已生成：共 {n} 句。',
+      resTitle: '2. 概况',
+      detEn: '按英文计数：长度以词为单位。',
+      detZh: '按中文计数：长度以字为单位（每个拉丁字母单词算一个）。',
+      stSent: '句子',
+      stWords: '词数',
+      stChars: '字数',
+      stPara: '段落',
+      stMean: '平均句长',
+      stMedian: '句长中位数',
+      stLongest: '最长句子',
+      stLong: '超出上限',
+      stLongSub: '上限 {n}；其中 {m} 句远超上限',
+      stFre: 'Flesch 易读度',
+      stFk: 'Flesch-Kincaid 年级',
+      fkSub: '美国学校年级（近似值）',
+      nWords: '{n} 个词',
+      nChars: '{n} 个字',
+      band_veryEasy: '非常容易',
+      band_easy: '容易',
+      band_fairlyEasy: '较容易',
+      band_standard: '一般',
+      band_fairlyDifficult: '较难',
+      band_difficult: '难',
+      band_veryDifficult: '非常难',
+      noteFormula: '这两个分数只用到每句词数和每词音节数（平均 {s} 个，是估算值）。易读度越高，文字越容易读；年级是粗略的美国学校年级。专业词汇、人名和引文会让分数偏向“难”，即使文字本身很清楚。',
+      noteZh: '中文没有公认的易读性公式，所以这里不显示分数或年级。按字数计算的句子长度仍然可以作为参考。',
+      noteShort: '文本较短：一个句子就可能大幅改变平均值和分数，请谨慎参考。',
+      noteSplit: '句子按句末标点和类似标题的短行拆分。缩写、列表和表格可能拆得不准确，请对照下方标注的文本检查。',
+      histTitle: '句子长度分布',
+      histOver: '带斜线的橙色柱子超出了你设定的上限。',
+      histAria: '句子长度柱状图（单位：{u}）：{list}。',
+      histAxis: '句子长度（{u}）',
+      longTitle: '最长的句子',
+      noLong: '没有超出上限的句子。',
+      docTitle: '标出长句的文本',
+      legLong: '超出上限',
+      legVLong: '远超上限（超过 1.4 倍）',
+      srLong: '（长句，{n}）',
+      srVLong: '（很长的句子，{n}）'
+    }
+  };
+
+  const RT = window.AletheiaReadText;
+  let lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+  try { const s = localStorage.getItem('aletheia.lang'); if (s === 'zh' || s === 'en') lang = s; } catch (e) {}
+  let last = null;
+
+  const $ = id => document.getElementById(id);
+  const t = (k, vars) => {
+    let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+    if (vars) for (const key in vars) s = s.split('{' + key + '}').join(vars[key]);
+    return s;
+  };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const fmt = (x) => (Math.round(x * 10) / 10).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en');
+  const lenText = (n, unit) => t(unit === 'chars' ? 'nChars' : 'nWords', { n: fmt(n) });
+
+  function setStatus(msg) { $('rd-status').textContent = msg || ''; }
+
+  function currentLangChoice() {
+    const v = $('rd-lang').value;
+    if (v === 'en' || v === 'zh') return v;
+    return RT.detectLang($('rd-text').value);
+  }
+  function updateUnit() {
+    const l = currentLangChoice();
+    $('rd-unit').textContent = t(l === 'zh' ? 'unitChars' : 'unitWords');
+    $('rd-limit').placeholder = String(RT.DEFAULTS[l]);
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = t(e.dataset.i18nPh); });
+    $('btn-lang').textContent = lang === 'en' ? '中文' : 'EN';
+    updateUnit();
+    if (last) render(last);
+  }
+
+  function statCard(k, v, s) {
+    const c = el('div', 'stat-card'); c.appendChild(el('div', 'k', k)); c.appendChild(el('div', 'v', v));
+    if (s) c.appendChild(el('div', 's', s));
+    return c;
+  }
+
+  function drawHist(p) {
+    const box = $('rd-hist'); box.textContent = '';
+    const NS = 'http://www.w3.org/2000/svg', W = 460, H = 210, L = 30, R = 8, T = 18, Bm = 44;
+    const n = p.hist.length, bw = (W - L - R) / n, max = Math.max(1, ...p.hist.map(h => h.count));
+    const u = t(p.unit === 'chars' ? 'unitChars' : 'unitWords');
+    const label = h => h.to == null ? h.from + '+' : h.from + '–' + h.to;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'hist'); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', t('histAria', { u, list: p.hist.map(h => label(h) + ': ' + h.count).join(', ') }));
+    const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+    const defs = document.createElementNS(NS, 'defs');
+    defs.innerHTML = '<pattern id="rdHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--warn)"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--card)" stroke-width="2.4" opacity=".6"/></pattern>';
+    svg.appendChild(defs);
+    mk('line', { x1: L, y1: H - Bm, x2: W - R, y2: H - Bm, class: 'ax' });
+    p.hist.forEach((h, i) => {
+      const bh = Math.round((H - Bm - T) * h.count / max), x = L + i * bw + 4, y = H - Bm - bh;
+      const over = h.from > p.limit;
+      const r = mk('rect', { x, y, width: Math.max(2, bw - 8), height: Math.max(h.count ? 2 : 0, bh), rx: 3, class: 'bar' + (over ? ' over' : '') });
+      if (over) r.style.fill = 'url(#rdHatch)';
+      mk('text', { x: x + (bw - 8) / 2, y: y - 4, 'text-anchor': 'middle' }, String(h.count));
+      mk('text', { x: x + (bw - 8) / 2, y: H - Bm + 15, 'text-anchor': 'middle' }, label(h));
+    });
+    mk('text', { x: (W + L) / 2, y: H - 8, 'text-anchor': 'middle' }, t('histAxis', { u }));
+    box.appendChild(svg);
+  }
+
+  function render(p) {
+    const unitWord = p.unit === 'chars';
+    $('rd-detected').textContent = t(unitWord ? 'detZh' : 'detEn');
+    const st = $('rd-stats'); st.textContent = '';
+    st.appendChild(statCard(t('stSent'), fmt(p.nSent), t('stPara') + (lang === 'zh' ? '：' : ': ') + fmt(p.paragraphs)));
+    st.appendChild(statCard(t(unitWord ? 'stChars' : 'stWords'), fmt(p.total)));
+    st.appendChild(statCard(t('stMean'), lenText(p.mean, p.unit)));
+    st.appendChild(statCard(t('stMedian'), lenText(p.median, p.unit)));
+    st.appendChild(statCard(t('stLongest'), lenText(p.maxLen, p.unit)));
+    st.appendChild(statCard(t('stLong'), fmt(p.longCount), t('stLongSub', { n: lenText(p.limit, p.unit), m: fmt(p.veryLongCount) })));
+    if (p.fre != null) {
+      st.appendChild(statCard(t('stFre'), fmt(p.fre), t('band_' + p.band)));
+      st.appendChild(statCard(t('stFk'), fmt(p.fkgl), t('fkSub')));
+    }
+    const notes = $('rd-notes'); notes.textContent = '';
+    if (p.fre != null) notes.appendChild(el('p', null, t('noteFormula', { s: p.syllablesPerWord.toFixed(2) })));
+    else notes.appendChild(el('p', null, t('noteZh')));
+    if (p.shortText) notes.appendChild(el('p', null, t('noteShort')));
+    notes.appendChild(el('p', null, t('noteSplit')));
+
+    drawHist(p);
+
+    const ol = $('rd-longest'); ol.textContent = '';
+    const longOnes = p.longest.filter(s => s.level >= 1);
+    (longOnes.length ? longOnes : p.longest.slice(0, 3)).forEach(s => {
+      const li = el('li'); li.appendChild(document.createTextNode(s.text)); li.appendChild(el('span', 'ln', lenText(s.len, p.unit))); ol.appendChild(li);
+    });
+    if (!longOnes.length) { const li = el('li', 'hint', t('noLong')); li.style.listStyle = 'none'; ol.insertBefore(li, ol.firstChild); }
+
+    const doc = $('rd-doc'); doc.textContent = '';
+    let para = null, cur = -1;
+    p.sentences.forEach(s => {
+      if (s.para !== cur) { para = el('p'); doc.appendChild(para); cur = s.para; }
+      if (para.childNodes.length) para.appendChild(document.createTextNode(unitWord ? '' : ' '));
+      if (s.level) {
+        const sp = el('span', s.level === 2 ? 'rl-vlong' : 'rl-long', s.text);
+        sp.appendChild(el('span', 'sr-only', ' ' + t(s.level === 2 ? 'srVLong' : 'srLong', { n: lenText(s.len, p.unit) })));
+        para.appendChild(sp);
+      } else para.appendChild(document.createTextNode(s.text));
+    });
+  }
+
+  function run() {
+    const text = $('rd-text').value;
+    if (!text.trim()) { setStatus(t('emptyMsg')); return; }
+    const choice = $('rd-lang').value, limRaw = $('rd-limit').value.trim();
+    const p = RT.profile(text, { lang: choice === 'auto' ? undefined : choice, longLimit: limRaw ? Number(limRaw) : undefined });
+    if (!p.nSent) { setStatus(t('noSentences')); $('results-panel').classList.add('hidden'); last = null; return; }
+    last = p; render(p);
+    $('results-panel').classList.remove('hidden');
+    setStatus(t('ready', { n: p.nSent }));
+    $('res-title').focus({ preventScroll: true });
+    $('results-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  let mammothLoading = null;
+  function loadMammoth() {
+    if (window.mammoth) return Promise.resolve();
+    if (!mammothLoading) mammothLoading = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = 'mammoth.browser.min.js'; s.onload = res; s.onerror = () => rej(new Error('mammoth.browser.min.js'));
+      document.head.appendChild(s);
+    });
+    return mammothLoading;
+  }
+  async function readFile(file) {
+    const name = (file.name || '').toLowerCase();
+    if (name.endsWith('.txt') || file.type === 'text/plain') return await file.text();
+    if (name.endsWith('.docx')) {
+      await loadMammoth();
+      const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      return r.value || '';
+    }
+    throw Object.assign(new Error('type'), { badType: true });
+  }
+  async function handleFile(file) {
+    if (!file) return;
+    setStatus(t('reading'));
+    try {
+      $('rd-text').value = await readFile(file);
+      updateUnit(); setStatus(t('fileLoaded'));
+    } catch (e) {
+      setStatus(e && e.badType ? t('fileType') : t('fileErr', { e: (e && e.message) || String(e) }));
+    }
+  }
+
+  $('btn-run').addEventListener('click', run);
+  $('btn-clear').addEventListener('click', () => {
+    $('rd-text').value = ''; $('rd-limit').value = ''; $('rd-lang').value = 'auto'; last = null;
+    $('results-panel').classList.add('hidden'); setStatus(''); updateUnit();
+  });
+  $('rd-lang').addEventListener('change', updateUnit);
+  $('rd-text').addEventListener('input', () => { if ($('rd-lang').value === 'auto') updateUnit(); });
+  const dz = $('dropzone'), fi = $('file-input');
+  dz.addEventListener('click', () => fi.click());
+  dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi.click(); } });
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+  fi.addEventListener('change', () => { handleFile(fi.files[0]); fi.value = ''; });
+
+  $('btn-lang').addEventListener('click', () => {
+    lang = lang === 'en' ? 'zh' : 'en';
+    try { localStorage.setItem('aletheia.lang', lang); } catch (e) {}
+    applyI18n();
+  });
+  $('btn-theme').addEventListener('click', () => {
+    const d = document.documentElement, n = d.dataset.theme === 'light' ? 'dark' : 'light';
+    d.dataset.theme = n;
+    try { localStorage.setItem('aletheia.theme', n); } catch (e) {}
+  });
+
+  applyI18n();
+})();
+</script>
+</body>
+</html>

@@ -38,6 +38,10 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_i18n.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("EN/ZH audit (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP EN/ZH audit (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_readtext.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("readtext unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP readtext unit tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -235,8 +239,43 @@ with sync_playwright() as p:
     m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
     check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
 
+    # 3c. readability profile (added 2026-12-05): EN essay, ZH synthetic text, .docx upload, 390 px, no network at all
+    ZHTEXT = "今天的作业是写一篇关于城市交通的短文。很多城市在早上和傍晚都会出现严重的交通拥堵，这不仅浪费了大家的时间，也让空气变得更差，所以越来越多的人开始讨论应该怎样改善公共交通、鼓励骑自行车和步行，以及如何更合理地规划道路和住宅区。公交车更准时以后，坐车的人就多了。"
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "readability.html"); pg.wait_for_timeout(400); n0 = len(ext)
+            pg.fill("#rd-text", ESSAY); pg.click("#btn-run"); pg.wait_for_selector("#results-panel:not(.hidden)", timeout=10000); pg.wait_for_timeout(200)
+            stats = (pg.text_content("#rd-stats") or ""); marks = pg.locator("#rd-doc .rl-long, #rd-doc .rl-vlong").count(); bars = pg.locator("#rd-hist svg rect.bar").count()
+            sr = (pg.locator("#rd-doc .sr-only").first.text_content() or "") if marks else ""; foc = pg.evaluate("document.activeElement.id"); st = pg.inner_text("#rd-status")
+            if lang == "en": ok = "Flesch Reading Ease" in stats and "Flesch-Kincaid" in stats and "long sentence" in sr and "Profile ready" in st
+            else: ok = "Flesch 易读度" in stats and "长句" in sr and "概况已生成" in st and "按英文计数" in pg.inner_text("#rd-detected")
+            ok = ok and marks >= 1 and bars == 7 and foc == "res-title" and "NaN" not in stats and "undefined" not in stats and len(ext) == n0
+            check(f"readability {lang} essay profile", ok, f"marks={marks}, bars={bars}, focus={foc}")
+            if lang == "zh":
+                pg.fill("#rd-text", ZHTEXT); pg.click("#btn-run"); pg.wait_for_timeout(300)
+                stats = (pg.text_content("#rd-stats") or ""); det = pg.inner_text("#rd-detected"); notes = pg.inner_text("#rd-notes")
+                ok = "按中文计数" in det and "Flesch" not in stats and "没有公认" in notes and pg.locator("#rd-doc .rl-vlong").count() == 1 and "个字" in stats and not re.search(r"[A-Za-z]{3,}", stats)
+                check("readability zh text in characters, no English formula", ok, f"{det[:20]} / {stats[:60]!r}")
+                pg.click("#btn-lang"); pg.wait_for_timeout(200)
+                check("readability language switch re-renders", "Counted as Chinese" in pg.inner_text("#rd-detected") and "Longest sentence" in (pg.text_content("#rd-stats") or ""))
+            else:
+                pg.fill("#rd-limit", "60"); pg.click("#btn-run"); pg.wait_for_timeout(200)
+                n60 = pg.locator("#rd-doc .rl-long, #rd-doc .rl-vlong").count()
+                pg.click("#btn-clear"); pg.wait_for_timeout(100)
+                pg.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")); pg.wait_for_function("document.getElementById('rd-text').value.length > 50", timeout=15000)
+                pg.click("#btn-run"); pg.wait_for_timeout(300)
+                okd = pg.is_visible("#results-panel") and int(re.sub(r"\D", "", pg.locator("#rd-stats .stat-card .v").first.text_content()) or 0) >= 1
+                pg.set_input_files("#file-input", {"name": "x.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4"}); pg.wait_for_timeout(200)
+                check("readability limit, .docx upload, unsupported type", n60 == 0 and okd and "Only .txt and .docx" in pg.inner_text("#rd-status") and len(ext) == n0, f"marks@60={n60}, docx={okd}")
+        except Exception as e: check(f"readability {lang}", False, str(e)[:160])
+    m = page(w=390); m.goto(B + "readability.html"); m.wait_for_timeout(300); m.fill("#rd-text", ESSAY); m.click("#btn-run"); m.wait_for_timeout(500)
+    m.screenshot(path=os.path.join(A.out, "readability_mobile.png"), full_page=True)
+    check("readability mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+    pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
+    check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
+
     # 4. other pages, theme, mobile
-    for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html"]:
+    for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html", "readability.html"]:
         pg = page(); pg.goto(B + f); pg.wait_for_timeout(700); check("loads " + f, len(pg.inner_text("body")) > 200)
     m = page(w=390); m.goto(B + "index.html#detect"); m.wait_for_timeout(800); m.screenshot(path=os.path.join(A.out, "mobile.png"))
     check("mobile no horizontal overflow", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
