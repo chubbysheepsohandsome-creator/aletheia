@@ -1,4 +1,4 @@
-/* ALETHEIA Similarity (V1.9.9): checks one document against open web and publication sources and the user's own saved documents.
+/* ALETHEIA Similarity (V1.9.10): checks one document against open web and publication sources and the user's own saved documents.
  * Sources: Wikipedia (MediaWiki API, exact-phrase search + plain-text extracts), OpenAlex (full-text n-gram search + abstracts),
  * documents saved in this browser (IndexedDB), and documents the user adds for this check. Optional general web search endpoint
  * (window.ALETHEIA_WEB_SEARCH, off by default). Only short phrases (8 words each, at most 40) leave the browser, and only after consent.
@@ -347,7 +347,7 @@
     // page 1: cover
     y = 150; setF("normal", 9, C.mute); doc.text("SIMILARITY REPORT", MX, y); y += 26;
     setF("bold", 24); doc.splitTextToSize(clean(title), W - 2 * MX).slice(0, 3).forEach((l) => { doc.text(l, MX, y); y += 28; });
-    y += 4; setF("normal", 10, C.mute); doc.text(clean(`ALETHEIA V${meta.version || "1.9.9"} · Similarity Check`), MX, y); y += 40;
+    y += 4; setF("normal", 10, C.mute); doc.text(clean(`ALETHEIA V${meta.version || "1.9.10"} · Similarity Check`), MX, y); y += 40;
     head("Document details");
     kv([["Scan ID", scanId], ["Checked", meta.date || new Date(R.at).toLocaleString()], ["File name", meta.file || "Pasted text"], ["Words", R.nT.toLocaleString("en-US")], ["Characters", R.P.text.length.toLocaleString("en-US")],
         ["Sources searched", [R.online ? "Wikipedia, OpenAlex full text" + (R.searches && R.searches.web ? ", web search (Serper, Google results)" : "") : "", R.usedLibrary ? "documents saved on this device" : ""].filter(Boolean).join(", ").replace(/^d/, "D") || "None"],

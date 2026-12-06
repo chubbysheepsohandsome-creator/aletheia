@@ -535,7 +535,7 @@ table.evt td,table.sig td{vertical-align:top}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.9</small></a>
+    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.10</small></a>
     <nav class="links">
       <a href="#detect" data-p="detect">Detect</a><a href="#tools" data-p="tools">Tools</a><a href="#technology" data-p="technology">Technology</a><a href="#research" data-p="research">Research</a><a href="#changelog" data-p="changelog">Changelog</a><a href="#history" data-p="history">History</a>
     </nav>
@@ -704,7 +704,7 @@ table.evt td,table.sig td{vertical-align:top}
 <!-- ================= DETECT ================= -->
 <main class="page" id="p-detect">
   <div class="wrap">
-    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.9 free beta</p><h1>Analyze a document.</h1>
+    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.10 free beta</p><h1>Analyze a document.</h1>
       <p>Paste text or upload a file. Analysis runs entirely in your browser, so your document never leaves your device (Similarity mode can send short phrases to web search, Wikipedia and OpenAlex if you allow it). English prose only; at least 80 words (150 for an AI percentage), 300+ recommended.</p></div>
     <div class="modelbar" id="modelBar"><span class="mb-l">Model</span>
       <div class="mb-seg" role="radiogroup" aria-label="Model version">
@@ -1221,7 +1221,17 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="en-v">
   <div class="page-head"><p class="eyebrow">Changelog</p><h1>Every update since V1.0.</h1><p>Newest first. Each entry says what changed, why, and what it means for your results. Numbers come from test texts the model never saw, unless stated; small samples are marked.</p></div>
   <div class="content changelog">
-  <h2>V1.9 (11–26 November 2026)</h2>
+  <h2>V1.9 (11 November – 6 December 2026)</h2>
+  <div class="cl"><h3>V1.9.10 <span>6 Dec 2026 · Readability Profile, retraction notices, PDF for Writing Process, accessibility</span></h3><ul>
+    <li><b>New tool: Readability Profile.</b> Paste text or add a .txt or .docx file to see sentence lengths, a chart of them, the longest sentences and which sentences are over a limit you can change (25 words for English by default, 50 characters for Chinese). For English it also estimates Flesch Reading Ease and Flesch-Kincaid grade. It is a writing aid: it does not detect AI writing, is not part of the ALETHEIA score, and sends nothing over the network.</li>
+    <li><b>Reference Check flags retraction notices.</b> If the Crossref or OpenAlex record of a reference lists a retraction, withdrawal or expression of concern, the result shows a badge and a short note, and the CSV and HTML report include it. This uses the records the page already fetches, so no extra requests are made. No notice does not prove a paper was never retracted; coverage is incomplete.</li>
+    <li><b>Writing Process PDF report.</b> A new button downloads the observations, session table and drafts comparison as a PDF (in English). It never includes paragraph text, and file and author names only when “Show file names” is on. The PDF notes that Word does not always list sessions in time order.</li>
+    <li><b>Similarity: exclude a source.</b> Each source in the result can be excluded, and the percentage is recalculated without searching again. Excluded sources can be included again and are listed in the PDF.</li>
+    <li><b>Keyboard and screen readers.</b> On the Detect page, screen readers now hear when a run starts and finishes, focus moves to the results after a run, the progress bar reports its value, and the tabs and option groups work with the arrow keys.</li>
+    <li><b>Fixes.</b> Some error messages showed raw code instead of text; a few messages were missing their Chinese version.</li>
+    <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
+    <li><b>Limits.</b> Readability formulas only count sentence length and estimated syllables, so they can differ slightly from Word and say nothing about quality. The Writing Process and Similarity PDFs are in English only.</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.9 <span>26 Nov 2026 · Similarity check now includes web search</span></h3><ul>
     <li><b>Web search.</b> Besides Wikipedia and OpenAlex, the Similarity check now searches the web for up to 20 of its phrases as exact quotes, through Serper (which returns Google results; the top 5 results per phrase). The text of the 10 web pages hit by the most phrases is read (up to 150,000 characters each, without menus and forms; PDFs are not read) and compared word for word. A phrase also counts when the search snippet really contains it. Web sources appear as numbered “Internet” sources in the report and the PDF.</li>
     <li><b>How it stays safe.</b> The search key never reaches your browser: a small relay on Cloudflare holds it. The relay rejects requests from other websites' pages, limits how often one address can search, only reads pages its own search returned (checking every redirect), and keeps no user data. Only the short phrases leave your browser, never the whole document.</li>
@@ -1403,7 +1413,17 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="zh-v" lang="zh-CN">
   <div class="page-head"><p class="eyebrow">更新日志</p><h1>V1.0 以来的每一次更新。</h1><p>最新的在最上面。每一条都写明改了什么、为什么改，以及对你的结果意味着什么。除非另有说明，数字都来自模型从未见过的测试文本；样本很小的会标出来。</p></div>
   <div class="content changelog">
-  <h2>V1.9（2026 年 11 月 11–26 日）</h2>
+  <h2>V1.9（2026 年 11 月 11 日 – 12 月 6 日）</h2>
+  <div class="cl"><h3>V1.9.10 <span>2026 年 12 月 6 日 · 易读性概况、撤稿通知、写作过程 PDF、无障碍改进</span></h3><ul>
+    <li><b>新工具：易读性概况。</b>粘贴文本，或添加 .txt / .docx 文件，就能看到句子长度、长度分布图、最长的几个句子，以及哪些句子超过了你设定的上限（英文默认 25 个词，中文默认 50 个字）。英文文本还会估算 Flesch 易读度和 Flesch-Kincaid 年级。它只是写作辅助工具：不检测 AI 写作，不计入 ALETHEIA 的分数，也不通过网络发送任何内容。</li>
+    <li><b>参考文献核查会标出撤稿通知。</b>如果某条参考文献在 Crossref 或 OpenAlex 的记录里列有撤稿、撤回或关注声明（expression of concern），结果里会显示标记和简短说明，CSV 和 HTML 报告里也会写明。这些信息来自页面本来就会获取的记录，不会多发任何请求。没有通知不代表这篇论文从未被撤稿，因为记录并不完整。</li>
+    <li><b>写作过程 PDF 报告。</b>新按钮可以把观察结果、编辑会话表和草稿对比下载为 PDF（英文）。PDF 从不包含段落正文；只有打开“显示文件名”时才会出现文件名和作者名。PDF 里也说明了 Word 列出的会话不一定按时间顺序排列。</li>
+    <li><b>相似度：排除某个来源。</b>结果里的每个来源都可以排除，百分比会重新计算，不需要再次搜索。被排除的来源可以重新加回，并会列在 PDF 里。</li>
+    <li><b>键盘和读屏软件。</b>在检测页上，读屏软件现在会播报分析开始和结束；分析完成后焦点会移到结果处；进度条会报告当前进度；标签页和选项组可以用方向键操作。</li>
+    <li><b>修复。</b>有些错误提示会显示原始代码而不是文字；少数提示缺少中文版本。</li>
+    <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
+    <li><b>局限。</b>易读性公式只计算句子长度和估算的音节数，所以结果可能和 Word 略有不同，也不能说明文章写得好不好。写作过程和相似度的 PDF 目前只有英文。</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.9 <span>2026 年 11 月 26 日 · 相似度检查加入了网络搜索</span></h3><ul>
     <li><b>网络搜索。</b>除了 Wikipedia 和 OpenAlex，相似度检查现在还会通过 Serper（返回 Google 搜索结果，每个短语取前 5 条）在网上对最多 20 个短语做加引号的精确搜索。被最多短语命中的 10 个网页会读取正文（每页最多 15 万个字符，去掉菜单和表单；不读 PDF）并逐词比对。搜索摘要里真的包含这个短语时，也算匹配。网络来源在报告和 PDF 里显示为带编号的“互联网”来源。</li>
     <li><b>怎么保证安全。</b>搜索服务的 API 密钥不会出现在你的浏览器里，它放在 Cloudflare 上的一个小型中转服务里。中转会拒绝其他网站页面发来的请求，限制同一个地址的搜索频率，只读取它自己搜到的网页（每次跳转都会重新检查），不保存任何用户数据。离开浏览器的只有这些短语，绝不是整篇文档。</li>
@@ -1598,7 +1618,7 @@ table.evt td,table.sig td{vertical-align:top}
       <li><b>Feedback and donations (optional, from V1.7).</b> "Report a wrong result" prepares an email with the result numbers and your answer only, never your text. "Donate this article" saves a file on your device that you attach to an email yourself (or, if attaching is not possible, you may paste the copied donation text into the email body); it is offered only to people aged 18 or older who wrote the text or have permission from every author. Both are sent by you, from your own email app, to feedback@aletheiadetect.com, so we also see the sending address, which we use only to reply. Donated texts are kept for up to 3 years, used only to test and train the detector, never published or sold, and deleted on request (quote the donation ID). Feedback is used to find problems and is never used directly as training labels.</li>
       <li><b>Annotated Word files.</b> The highlighted copy of an uploaded .docx is built in your browser; the file never leaves your device.</li>
       <li><b>Similarity mode (Detect page).</b> When the online search box is ticked, up to 40 short phrases of 8 words taken from your text (at most 320 words, never the whole document) are sent to wikipedia.org and api.openalex.org, and up to 20 of them to ALETHEIA's search relay on Cloudflare (aletheia-search…workers.dev), which passes them to the web search service Serper (serper.dev, which returns Google results). The relay then fetches the text of up to 10 matching public web pages so your browser can compare them word for word. The relay keeps no user data and does not log the phrases; search answers and public pages may stay in Cloudflare's cache for a few days so repeated checks cost nothing. Serper sees the phrases but not your IP address. With the box unticked, nothing is sent. Like any website, these services also receive your IP address.</li>
-      <li><b>Tools.</b> Similarity Check and Writing Process run entirely in your browser. Reference Check is the exception among the tools: when you press its check button, the reference entries only (not your document) are sent to Crossref (api.crossref.org) and OpenAlex (api.openalex.org) to look them up, plus an optional email you may enter (sent to Crossref only). Like any website, these services also receive your IP address.</li>
+      <li><b>Tools.</b> Similarity Check, Writing Process and Readability Profile run entirely in your browser. Reference Check is the exception among the tools: when you press its check button, the reference entries only (not your document) are sent to Crossref (api.crossref.org) and OpenAlex (api.openalex.org) to look them up, plus an optional email you may enter (sent to Crossref only). Like any website, these services also receive your IP address.</li>
       <li><b>Hosting.</b> The site is hosted on GitHub Pages. Like any web host, GitHub receives standard request logs (such as IP address and browser) when a page is loaded; it never receives the text you analyse.</li>
       <li>Future server-side features will use encrypted transport, automatic deletion with configurable retention, and audit logs that never store document contents. They will be designed around the Australian Privacy Principles.</li>
     </ul>
@@ -1606,7 +1626,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>An ALETHEIA result is not evidence of misconduct and must not be the sole basis for any academic or employment decision.</p>
     <h2>Terms of use (free beta)</h2>
     <ul>
-      <li>ALETHEIA V1.9.9 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
+      <li>ALETHEIA V1.9.10 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
       <li>Use it to start a conversation, not to end one: look at drafts, notes and version history, and talk to the writer.</li>
       <li>Only analyse text you are allowed to share with yourself: your own writing, or writing you have a legitimate reason to review.</li>
       <li>The detection models were trained on research datasets whose upstream rights are still under review; a paid version will be retrained on cleared data.</li>
@@ -1631,7 +1651,7 @@ table.evt td,table.sig td{vertical-align:top}
       <li><b>反馈和捐献（可选，自 V1.7 起）。</b>"报告错误结果"会准备一封只含结果数字和你的回答的邮件，从不包含你的文本。"捐献这篇文章"会在你的设备上保存一个文件，由你自己附到邮件里（如果无法添加附件，也可以把复制的捐献内容粘贴到邮件正文）；只向年满 18 岁、本人写了这篇文本或得到每位作者许可的人提供。两者都由你从自己的邮件应用发送到 feedback@aletheiadetect.com，所以我们也会看到发件地址，只用于回复。捐献的文本最多保存 3 年，只用于测试和训练检测器，从不公开或出售，可应要求删除（请注明捐献 ID）。反馈用于发现问题，从不直接用作训练标签。</li>
       <li><b>带标注的 Word 文件。</b>上传的 .docx 的高亮副本在你的浏览器里生成；文件从不离开你的设备。</li>
       <li><b>相似度模式（检测页）。</b>勾选在线搜索时，会从你的文本里取最多 40 个短语（每个 8 个词，合计最多 320 个词，绝不是整篇文档），发送到 wikipedia.org 和 api.openalex.org；其中最多 20 个还会发送到 ALETHEIA 在 Cloudflare 上的搜索中转（aletheia-search…workers.dev），由它转给网络搜索服务 Serper（serper.dev，返回 Google 的结果）。中转随后读取最多 10 个匹配的公开网页的文字，让你的浏览器逐词比对。中转不保存任何用户数据，也不记录这些短语；为了让重复检查不额外消耗额度，搜索结果和公开网页可能会在 Cloudflare 的缓存里保留几天。Serper 能看到这些短语，但看不到你的 IP 地址。不勾选就什么都不会发送。和任何网站一样，这些服务也会收到你的 IP 地址。</li>
-      <li><b>工具。</b>相似度检查和写作过程完全在你的浏览器里运行。参考文献核查是工具里的例外：当你点击核查按钮时，只有参考文献条目（不是你的文档）会被发送到 Crossref（api.crossref.org）和 OpenAlex（api.openalex.org）进行查找；如果你填写了邮箱，邮箱只发送给 Crossref。和任何网站一样，这些服务也会收到你的 IP 地址。</li>
+      <li><b>工具。</b>相似度检查、写作过程和易读性概况完全在你的浏览器里运行。参考文献核查是工具里的例外：当你点击核查按钮时，只有参考文献条目（不是你的文档）会被发送到 Crossref（api.crossref.org）和 OpenAlex（api.openalex.org）进行查找；如果你填写了邮箱，邮箱只发送给 Crossref。和任何网站一样，这些服务也会收到你的 IP 地址。</li>
       <li><b>托管。</b>本站托管在 GitHub Pages 上。和任何网站托管一样，页面加载时 GitHub 会收到标准请求日志（例如 IP 地址和浏览器）；它从不会收到你分析的文本。</li>
       <li>未来的服务器端功能将使用加密传输、可设置保留期的自动删除，以及从不保存文档内容的审计日志，并按照澳大利亚隐私原则（Australian Privacy Principles）设计。</li>
     </ul>
@@ -1639,7 +1659,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>ALETHEIA 的结果不是不当行为的证据，不能作为任何学术或雇佣决定的唯一依据。</p>
     <h2>使用条款（免费测试版）</h2>
     <ul>
-      <li>ALETHEIA V1.9.9 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
+      <li>ALETHEIA V1.9.10 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
       <li>用它来开启一次对话，而不是结束对话：看看草稿、笔记和版本历史，并和作者谈谈。</li>
       <li>只分析你有权查看的文本：你自己写的，或你有正当理由审阅的文本。</li>
       <li>检测模型用研究数据集训练，这些数据集的上游版权仍在审查中；付费版将用已获许可的数据重新训练。</li>
@@ -1709,8 +1729,8 @@ table.evt td,table.sig td{vertical-align:top}
 </div></footer>
 <div class="tip" id="tip"></div>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<script src="model.js?v=1.9.9"></script>
-<script src="engine.js?v=1.9.9"></script>
+<script src="model.js?v=1.9.10"></script>
+<script src="engine.js?v=1.9.10"></script>
 <script>
 (function(){
 "use strict";
@@ -1808,7 +1828,7 @@ function arrowNav(sel, item, activate){ const g = document.querySelector(sel); i
 arrowNav(".tabs[role=tablist]", "[data-tab]", true);
 arrowNav(".modes[role=radiogroup]", "[data-mode]", true); arrowNav("#modelBar .mb-seg", "[data-model]", true);
 let currentFile = null, currentMeta = {};
-const BUILD = "1.9.9"; // appended to script URLs so browsers fetch new models after an update
+const BUILD = "1.9.10"; // appended to script URLs so browsers fetch new models after an update
 { const va = document.getElementById("verApp"); if (va) va.textContent = "ALETHEIA V" + BUILD; }
 function setFile(name){ currentFile = name; if (!name) currentMeta = {}; $("#filechip").style.display = name ? "flex" : "none"; $("#filename").textContent = name ? "📄 " + name + " · text extracted, review or edit below" : ""; }
 $("#clearFile").addEventListener("click", () => { setFile(null); input.value=""; updateCount(); });
