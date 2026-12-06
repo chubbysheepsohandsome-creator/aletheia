@@ -65,7 +65,7 @@ textarea{min-height:240px;resize:vertical}
     <div class="grid-2">
       <div>
         <h2 data-i18n="inTitle">1. Text</h2>
-        <textarea id="rd-text" placeholder="Paste the text here…" data-i18n-ph="textPh" aria-label="Text to analyse"></textarea>
+        <textarea id="rd-text" placeholder="Paste the text here…" data-i18n-ph="textPh" aria-label="Text to analyse" data-i18n-aria="textAria"></textarea>
         <div class="opt-row">
           <label for="rd-lang" data-i18n="langLabel">Count as</label>
           <select id="rd-lang"><option value="auto" data-i18n="optAuto">Automatic</option><option value="en" data-i18n="optEn">English (words)</option><option value="zh" data-i18n="optZh">Chinese (characters)</option></select>
@@ -82,7 +82,7 @@ textarea{min-height:240px;resize:vertical}
       </div>
       <div>
         <h2 data-i18n="fileTitle">Or add a file</h2>
-        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Add a .txt or .docx file">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Add a .txt or .docx file" data-i18n-aria="dropAria">
           <strong data-i18n="dropTitle">Drop a .txt or .docx file here</strong>
           <p data-i18n="dropSub">or click to choose one. The file is read in your browser.</p>
           <input type="file" id="file-input" accept=".txt,.docx,text/plain" class="hidden">
@@ -131,6 +131,10 @@ textarea{min-height:240px;resize:vertical}
       limitHint: 'Leave empty for the default: 25 words for English (GOV.UK guidance) or 50 characters for Chinese (a rough guide). It is a rule of thumb, not a rule: a long sentence can be clear and a short one can be confusing.',
       unitWords: 'words',
       unitChars: 'characters',
+      axisWords: 'words',
+      axisChars: 'characters',
+      textAria: 'Text to analyse',
+      dropAria: 'Add a .txt or .docx file',
       runBtn: 'Analyse',
       clearBtn: 'Clear',
       printBtn: 'Print',
@@ -174,7 +178,7 @@ textarea{min-height:240px;resize:vertical}
       noteShort: 'Short text: one sentence can change the averages and scores a lot. Use them with care.',
       noteSplit: 'Sentences are split at end punctuation and at heading-like lines. Abbreviations, lists and tables can be split oddly, so check the marked text below.',
       histTitle: 'Sentence lengths',
-      histOver: 'Hatched orange bars are longer than your limit.',
+      histOver: 'Hatched orange bars include sentences longer than your limit.',
       histAria: 'Bar chart of sentence lengths in {u}: {list}.',
       histAxis: 'Sentence length ({u})',
       longTitle: 'Longest sentences',
@@ -196,6 +200,10 @@ textarea{min-height:240px;resize:vertical}
       limitHint: '留空则使用默认值：英文 25 个词（参考 GOV.UK 写作指南），中文 50 个字（粗略参考）。这只是经验法则，不是硬性规定：长句也可以很清楚，短句也可能让人困惑。',
       unitWords: '个词',
       unitChars: '个字',
+      axisWords: '词',
+      axisChars: '字',
+      textAria: '要分析的文本',
+      dropAria: '添加 .txt 或 .docx 文件',
       runBtn: '分析',
       clearBtn: '清空',
       printBtn: '打印',
@@ -212,7 +220,7 @@ textarea{min-height:240px;resize:vertical}
       ready: '概况已生成：共 {n} 句。',
       resTitle: '2. 概况',
       detEn: '按英文计数：长度以词为单位。',
-      detZh: '按中文计数：长度以字为单位（每个拉丁字母单词算一个）。',
+      detZh: '按中文计数：长度以字为单位（每个英文单词算一个字）。',
       stSent: '句子',
       stWords: '词数',
       stChars: '字数',
@@ -239,7 +247,7 @@ textarea{min-height:240px;resize:vertical}
       noteShort: '文本较短：一个句子就可能大幅改变平均值和分数，请谨慎参考。',
       noteSplit: '句子按句末标点和类似标题的短行拆分。缩写、列表和表格可能拆得不准确，请对照下方标注的文本检查。',
       histTitle: '句子长度分布',
-      histOver: '带斜线的橙色柱子超出了你设定的上限。',
+      histOver: '带斜线的橙色柱子里有超出你设定上限的句子。',
       histAria: '句子长度柱状图（单位：{u}）：{list}。',
       histAxis: '句子长度（{u}）',
       longTitle: '最长的句子',
@@ -284,6 +292,7 @@ textarea{min-height:240px;resize:vertical}
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
     document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = t(e.dataset.i18nPh); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
     $('btn-lang').textContent = lang === 'en' ? '中文' : 'EN';
     updateUnit();
     if (last) render(last);
@@ -299,7 +308,7 @@ textarea{min-height:240px;resize:vertical}
     const box = $('rd-hist'); box.textContent = '';
     const NS = 'http://www.w3.org/2000/svg', W = 460, H = 210, L = 30, R = 8, T = 18, Bm = 44;
     const n = p.hist.length, bw = (W - L - R) / n, max = Math.max(1, ...p.hist.map(h => h.count));
-    const u = t(p.unit === 'chars' ? 'unitChars' : 'unitWords');
+    const u = t(p.unit === 'chars' ? 'axisChars' : 'axisWords');
     const label = h => h.to == null ? h.from + '+' : h.from + '–' + h.to;
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'hist'); svg.setAttribute('role', 'img');
@@ -311,7 +320,7 @@ textarea{min-height:240px;resize:vertical}
     mk('line', { x1: L, y1: H - Bm, x2: W - R, y2: H - Bm, class: 'ax' });
     p.hist.forEach((h, i) => {
       const bh = Math.round((H - Bm - T) * h.count / max), x = L + i * bw + 4, y = H - Bm - bh;
-      const over = h.from > p.limit;
+      const over = h.to == null ? h.from > p.limit : h.to > p.limit;
       const r = mk('rect', { x, y, width: Math.max(2, bw - 8), height: Math.max(h.count ? 2 : 0, bh), rx: 3, class: 'bar' + (over ? ' over' : '') });
       if (over) r.style.fill = 'url(#rdHatch)';
       mk('text', { x: x + (bw - 8) / 2, y: y - 4, 'text-anchor': 'middle' }, String(h.count));
