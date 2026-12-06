@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""ALETHEIA release QA (autopilot). Usage:
+    python3 run_qa.py SITE_DIR [--expect-version 1.9.10] [--out /tmp/qa_out]
+Serves SITE_DIR on localhost:8766, drives Chrome with Playwright, prints PASS/FAIL lines and exits 1 on any FAIL.
+All network calls to Wikipedia, OpenAlex and the web-search relay are mocked: QA never spends search credits.
+"""
+import sys, os, re, json, glob, time, threading, subprocess, argparse, urllib.parse, http.server, functools
+from playwright.sync_api import sync_playwright
+
+ap = argparse.ArgumentParser(); ap.add_argument("site"); ap.add_argument("--expect-version", default=None); ap.add_argument("--out", default="/tmp/qa_out"); ap.add_argument("--chrome", default=None)
+A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
+HERE = os.path.dirname(os.path.abspath(__file__)); PORT = 8766; B = f"http://localhost:{PORT}/"
+FAILS = []
+def check(name, ok, info=""):
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{info}]" if info else "")); (None if ok else FAILS.append(name))
+
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Q, directory=os.path.abspath(A.site)))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+ESSAY = open(os.path.join(HERE, "sample_essay.txt")).read()
+WIKI = "A Markov chain or Markov process is a stochastic process describing a sequence of possible events in which the probability of each event depends only on the state attained in the previous event. Informally, this may be thought of as what happens next depends only on the state of affairs now."
+WEBPAGE = "Music maths blog. Python turns the chords into counts and Excel uses matrix powers and random numbers to generate twelve chord sections of a new piece of music for the listener."
+SIMDOC = open(os.path.join(HERE, "sample_similarity.txt")).read()
+ALLOWED_EXT = ("pagead2.googlesyndication.com",)
+
+# 0. node unit tests for simweb.js (no browser)
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_simweb.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("simweb unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP simweb unit tests (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_refnotices.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("refnotices unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP refnotices unit tests (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_i18n.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("EN/ZH audit (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+except FileNotFoundError: print("SKIP EN/ZH audit (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_readtext.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("readtext unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP readtext unit tests (node not installed)")
+
+# synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
+def cr_work(doi, title, fam, year, upd=()):
+    return {"DOI": doi, "title": [title], "author": [{"family": fam, "given": "J."}], "published": {"date-parts": [[year]]}, "container-title": ["Journal of Synthetic Tests"],
+            "updated-by": [{"type": ty, "DOI": nd, "source": so, "label": ty, "updated": {"date-parts": [[2024, 3, 1]]}} for ty, nd, so in upd]}
+CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and lunar sleep cycles in adults", "Smith", 2019,
+                                      [("retraction", "10.5555/rn.notice", "publisher"), ("retraction", "10.5555/rn.notice", "retraction-watch")]),
+      "10.5555/rn.clean": cr_work("10.5555/rn.clean", "A tidy study of garden snails", "Lee", 2020),
+      "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")])}
+OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
+REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
+        "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
+        "Brown, A. (2018). Concerns about rainfall maps in coastal towns. Journal of Synthetic Tests, 7, 10-20. https://doi.org/10.5555/rn.eoc\n\n"
+        "Park, M. (2021). Night-time lunar tides and sleep quality in students. Dream Journal, 1, 1-2.")
+
+def norm(s): return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", s.lower())).strip()
+def mock(route):
+    u = route.request.url; H = {"Access-Control-Allow-Origin": "*"}
+    if "wikipedia.org" in u and "list=search" in u:
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["srsearch"][0].strip('"')
+        return route.fulfill(json={"query": {"search": [{"title": "Markov chain"}] if q in norm(WIKI) else []}}, headers=H)
+    if "wikipedia.org" in u: return route.fulfill(json={"query": {"pages": {"1": {"extract": WIKI}}}}, headers=H)
+    if "api.openalex.org" in u:
+        q = urllib.parse.unquote_plus(u).lower()
+        return route.fulfill(json={"meta": {"count": 0}, "results": [OA_RETRACTED] if "search=" in q and "lunar tides" in q else []}, headers=H)
+    if "api.crossref.org/works/" in u:
+        d = urllib.parse.unquote(u.split("api.crossref.org/works/")[1].split("?")[0]).lower()
+        return route.fulfill(json={"message": CR[d]}, headers=H) if d in CR else route.fulfill(status=404, body="Resource not found.", headers=H)
+    if "api.crossref.org/works" in u: return route.fulfill(json={"message": {"items": []}}, headers=H)
+    if "workers.dev" in u or "localhost:8787" in u:
+        if route.request.method == "OPTIONS": return route.fulfill(status=204, headers=dict(H, **{"Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST"}))
+        body = json.loads(route.request.post_data or "{}")
+        if u.endswith("/search"):
+            qs = body.get("queries", []); hit = [i for i, q in enumerate(qs) if q in norm(WEBPAGE)]
+            res = [{"url": "https://example.org/music-maths", "title": "Music maths blog", "snippet": WEBPAGE, "queries": hit, "sig": "x"}] if hit else []
+            return route.fulfill(json={"provider": "mock", "searched": len(qs), "failed": 0, "results": res}, headers=H)
+        if u.endswith("/page"): return route.fulfill(json={"url": body.get("url"), "text": WEBPAGE}, headers=H)
+    if u.startswith(B) or u.startswith("data:") or u.startswith("blob:"): return route.continue_()
+    if any(h in u for h in ALLOWED_EXT): return route.abort()
+    return route.continue_()
+
+with sync_playwright() as p:
+    kw = {"executable_path": A.chrome} if A.chrome else ({"executable_path": "/usr/bin/google-chrome"} if os.path.exists("/usr/bin/google-chrome") else {})
+    b = p.chromium.launch(**kw)
+    errs, ext = [], set()
+    def page(lang="en", w=1360):
+        pg = b.new_page(viewport={"width": w, "height": 900}, accept_downloads=True)
+        pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
+        pg.on("request", lambda r: ext.add(r.url.split("?")[0]) if not (r.url.startswith(B) or r.url.startswith("data:") or r.url.startswith("blob:")) else None)
+        pg.route("**/*", mock); pg.add_init_script(f"try{{localStorage.setItem('aletheia.lang','{lang}')}}catch(e){{}}")
+        return pg
+
+    # 1. detector: version, Deep scan at General / High / Very high, models, ZH, PDF
+    pg = page(); pg.goto(B + "index.html#detect"); pg.wait_for_timeout(1500)
+    badge = pg.text_content(".vbadge") or ""
+    check("version badge", (A.expect_version is None) or badge.strip() == "V" + A.expect_version, badge)
+    pg.fill("#input", ESSAY)
+    def run(lv, student):
+        if pg.is_checked("#studentMode") != student: pg.click("label[for=studentMode]")
+        if lv: pg.click("#pickBtn"); pg.click(f'#pickList [data-lv="{lv}"]')
+        pg.evaluate("document.getElementById('deepPanel').innerHTML=''"); pg.click("#go")
+        pg.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); pg.wait_for_timeout(400)
+        return re.sub(r"\s+", " ", pg.text_content("#deepPanel") or "")
+    for lv, st, nm in [(None, False, "General"), ("1", True, "High"), ("2", True, "Very high")]:
+        t = run(lv, st); check(f"deep scan {nm}", "%" in t and "undefined" not in t and "NaN" not in t, t[:90])
+    # 1b. accessibility (2026-12-03): live announcement, focus to results, progressbar, arrow keys in tabs and radio groups
+    try:
+        sr = pg.inner_text("#srStatus").strip(); foc = pg.evaluate("document.activeElement && document.activeElement.id")
+        pv = pg.get_attribute("#deepTrack", "aria-valuenow"); role = pg.get_attribute("#deepTrack", "role")
+        check("a11y: result announced and focus on results", "Analysis finished" in sr and foc == "resHead" and role == "progressbar" and pv and 1 <= int(pv) <= 100, f"sr={sr!r}, focus={foc}, valuenow={pv}")
+        pg.focus('.modes [data-mode="deep"]'); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(150)
+        a1 = pg.evaluate("[document.activeElement.dataset.mode, document.querySelector('.modes [data-mode=supreme]').getAttribute('aria-checked'), document.querySelector('.modes [data-mode=deep]').tabIndex]")
+        pg.keyboard.press("ArrowLeft"); pg.wait_for_timeout(150)
+        a2 = pg.evaluate("[document.activeElement.dataset.mode, document.querySelector('.modes [data-mode=deep]').getAttribute('aria-checked'), document.querySelector('#go').textContent]")
+        check("a11y: arrow keys in the mode radio group", a1 == ["supreme", "true", -1] and a2[0] == "deep" and a2[1] == "true" and "Deep" in a2[2], f"{a1} {a2}")
+        pg.focus("#tabBtnPaste"); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(150)
+        t1 = pg.evaluate("[document.activeElement.id, document.getElementById('tabBtnUpload').getAttribute('aria-selected'), getComputedStyle(document.getElementById('tab-upload')).display, document.getElementById('tabBtnPaste').tabIndex]")
+        pg.keyboard.press("Home"); pg.wait_for_timeout(150)
+        t2 = pg.evaluate("[document.activeElement.id, document.getElementById('tabBtnPaste').getAttribute('aria-selected'), getComputedStyle(document.getElementById('tab-paste')).display]")
+        check("a11y: arrow keys in the input tabs", t1 == ["tabBtnUpload", "true", "block", -1] and t2 == ["tabBtnPaste", "true", "block"], f"{t1} {t2}")
+        m2 = page(); m2.goto(B + "index.html#detect"); m2.wait_for_timeout(1000)
+        m2.fill("#input", SIMDOC); m2.click('.modes [data-mode="similarity"]'); m2.wait_for_function("!!window.AletheiaSim", timeout=20000)
+        m2.evaluate("() => { window.AletheiaSim.check = async () => { throw new Error('mock failure'); }; }"); m2.click("#go"); m2.wait_for_timeout(800)
+        mt = m2.inner_text("#msg"); st2 = m2.inner_text("#srStatus")
+        check("similarity error message renders (no raw markup) and is announced", "could not finish" in mt and "<span" not in mt and "mock failure" in mt and "could not finish" in st2, f"{mt[:80]!r} / {st2[:40]!r}")
+        m2.close()
+    except Exception as e: check("a11y checks", False, str(e)[:160])
+    for m in ["v196", "seg07", "current"]:
+        if pg.locator(f'#modelBar [data-model="{m}"]').count():
+            pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t)
+    pg.click("#langBtn"); pg.wait_for_timeout(400)
+    zh = pg.eval_on_selector_all("#deepPanel .zh-i", "a=>a.filter(x=>getComputedStyle(x).display!=='none').length")
+    check("Chinese toggle shows ZH text", zh > 0, str(zh)); pg.click("#langBtn"); pg.wait_for_timeout(300)
+    try:
+        with pg.expect_download(timeout=120000) as d:
+            pg.click("#mkPdf"); pg.wait_for_timeout(3000); pg.click("#pdfSave")
+        pdfp = os.path.join(A.out, "report.pdf"); d.value.save_as(pdfp)
+        from pypdf import PdfReader
+        txt = " ".join((x.extract_text() or "") for x in PdfReader(pdfp).pages)
+        check("detector PDF", "undefined" not in txt and "NaN" not in txt and (A.expect_version is None or A.expect_version in txt), f"{len(txt)} chars")
+    except Exception as e: check("detector PDF", False, str(e)[:120])
+
+    # 2. similarity mode (mocked), EN and ZH
+    for lang in ["en", "zh"]:
+        pg = page(lang); pg.goto(B + "index.html#detect"); pg.wait_for_timeout(1000)
+        pg.fill("#input", SIMDOC); pg.click('.modes [data-mode="similarity"]'); pg.wait_for_timeout(300)
+        pg.click("#go"); pg.wait_for_selector("#simPanel .simbig", timeout=120000); pg.wait_for_timeout(500)
+        big = pg.text_content("#simPanel .simbig"); srcs = pg.text_content("#simPanel .srcs") or ""
+        check(f"similarity {lang} score", big and big.strip() not in ("0%", ""), big)
+        check(f"similarity {lang} sources", "Markov" in srcs, srcs[:80].replace("\n", " "))
+        sr = pg.inner_text("#srStatus"); check(f"similarity {lang} result announced", ("Similarity check finished" if lang == "en" else "相似度检查完成") in sr, sr[:40])
+        if lang == "en":
+            check("similarity web source (mock relay)", "Music maths" in srcs, srcs[:120].replace("\n", " "))
+            # exclude one source: recalculated without a new search, listed as excluded, then included again
+            try:
+                reqs = []; pg.on("request", lambda r: reqs.append(r.url) if "workers.dev" in r.url or "wikipedia.org" in r.url else None)
+                pg.click('#simPanel .srcs li:has-text("Music maths") .sx'); pg.wait_for_timeout(300)
+                big2 = pg.text_content("#simPanel .simbig").strip(); srcs2 = pg.text_content("#simPanel .srcs") or ""; ex = pg.text_content("#simPanel .srcx") or ""
+                check("exclude source recalculates", "Music maths" not in srcs2 and "Music maths" in ex and big2 != big.strip() and not reqs, f"{big.strip()} -> {big2}, {len(reqs)} new requests")
+                pg.click("#simPanel .srcx .si"); pg.wait_for_timeout(300)
+                check("include source again restores", pg.text_content("#simPanel .simbig").strip() == big.strip() and pg.locator("#simPanel .srcx").count() == 0 and "Music maths" in (pg.text_content("#simPanel .srcs") or ""))
+                pg.click('#simPanel .srcs li:has-text("Music maths") .sx'); pg.wait_for_timeout(300)
+                with pg.expect_download(timeout=60000) as d: pg.click("#simPdf")
+                sp = os.path.join(A.out, "similarity_excluded.pdf"); d.value.save_as(sp)
+                from pypdf import PdfReader
+                t = " ".join((x.extract_text() or "") for x in PdfReader(sp).pages)
+                check("similarity PDF lists excluded source", "excluded by the reviewer" in t and "Music maths" in t and "NaN" not in t, f"{len(t)} chars")
+                pg.click("#simPanel .srcx .si"); pg.wait_for_timeout(300)
+            except Exception as e: check("exclude source", False, str(e)[:160])
+            pg.uncheck("#sfBib"); pg.wait_for_timeout(300); check("filters recompute", pg.is_visible("#simPanel .simbig"))
+            try:
+                with pg.expect_download(timeout=60000) as d: pg.click("#simPdf")
+                sp = os.path.join(A.out, "similarity.pdf"); d.value.save_as(sp)
+                from pypdf import PdfReader
+                t = " ".join((x.extract_text() or "") for x in PdfReader(sp).pages); check("similarity PDF", "undefined" not in t and "NaN" not in t and "Sources" in t, f"{len(t)} chars")
+            except Exception as e: check("similarity PDF", False, str(e)[:120])
+            pg.click('.modes [data-mode="deep"]'); pg.wait_for_timeout(300); check("mode switch hides similarity panel", pg.is_hidden("#simPanel"))
+        if lang == "zh":
+            # 2026-12-04: a failed similarity PDF showed raw <span> markup (bilingual text set as plain text)
+            try:
+                pg.evaluate("() => { const S = window.AletheiaSim; S._pdf = S.pdf; S.pdf = () => { throw new Error('mock pdf failure'); }; }")
+                pg.click("#simPdf"); pg.wait_for_function("() => /mock pdf failure/.test(document.getElementById('msg').textContent)", timeout=60000)
+                mt = pg.inner_text("#msg"); pg.evaluate("() => { const S = window.AletheiaSim; S.pdf = S._pdf; }")
+                check("similarity PDF error renders in ZH (no raw markup)", "无法生成 PDF" in mt and "<span" not in mt and "Could not build" not in mt, mt[:60])
+            except Exception as e: check("similarity PDF error renders in ZH (no raw markup)", False, str(e)[:160])
+            # 2026-12-04: the Deep Scan error used to stay half English in ZH
+            pg.evaluate("() => { const m = document.getElementById('msg'); m.hidden = false; m.textContent = 'Deep Scan could not finish: unknown error. Please try again, or try a shorter extract.'; }"); pg.wait_for_timeout(200)
+            mt = pg.inner_text("#msg"); check("Deep Scan error message fully in ZH", "深度扫描未能完成" in mt and "未知错误" in mt and not re.search(r"[A-Za-z]{3,}", mt), mt[:60])
+
+    # 3. writing process page with fixtures
+    os.makedirs(os.path.join(HERE, "fx"), exist_ok=True)
+    if not os.path.exists(os.path.join(HERE, "fx", "rich.docx")): subprocess.run([sys.executable, os.path.join(HERE, "make_fixture.py"), os.path.join(HERE, "fx", "rich.docx")], check=False)
+    multi = [f for f in sorted(glob.glob(os.path.join(HERE, "fx", "draft*.docx"))) + glob.glob(os.path.join(HERE, "fx", "pasted.docx")) if os.path.exists(f)]
+    cases = [("en", [os.path.join(HERE, "fx", "rich.docx")]), ("zh", [os.path.join(HERE, "fx", "rich.docx")])] + ([("en", multi)] if len(multi) > 1 else [])
+    for lang, files in cases:
+        pg = page(lang); pg.goto(B + "process.html"); pg.wait_for_timeout(500)
+        pg.set_input_files("#file-input", files); pg.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg.wait_for_timeout(600)
+        t = pg.inner_text("#main-results"); check(f"writing process {lang} x{len(files)}", len(t) > 400 and "undefined" not in t and "NaN" not in t, f"{len(t)} chars")
+        # PDF report (English in both UIs): sections present, no paragraph text, no file names while hidden, no new requests
+        try:
+            reqs = []; pg.on("request", lambda r: reqs.append(r.url) if not r.url.startswith(B) else None)
+            lbl = pg.text_content("#btn-dl-pdf").strip()
+            with pg.expect_download(timeout=60000) as d: pg.click("#btn-dl-pdf")
+            pp = os.path.join(A.out, f"process_{lang}_x{len(files)}.pdf"); d.value.save_as(pp)
+            from pypdf import PdfReader
+            pt = " ".join((x.extract_text() or "") for x in PdfReader(pp).pages); ptn = re.sub(r"\s+", " ", pt)
+            need = ["WRITING PROCESS REPORT", "What the file shows", "Editing sessions", "Not a verdict", "Page 1 of"] + (["Between drafts"] if len(files) > 1 else ["Revisions and comments"])
+            leak = [x for x in ["one chord follows another", "secret white words", "Added after feedback", "Teacher"] if x in ptn] + [os.path.basename(f) for f in files if os.path.basename(f) in ptn]
+            okl = ("PDF" in lbl) and (("英文" in lbl) if lang == "zh" else True)
+            check(f"writing process PDF {lang} x{len(files)}", all(x in ptn for x in need) and not leak and not reqs and okl and "undefined" not in pt and "NaN" not in pt and "PDF" in pg.text_content("#status-msg"),
+                  f"{len(pt)} chars, missing={[x for x in need if x not in ptn]}, leak={leak}, ext={len(reqs)}, label={lbl}")
+        except Exception as e: check(f"writing process PDF {lang} x{len(files)}", False, str(e)[:160])
+
+    # 3b. reference check: retraction / concern notices from already-fetched records (mocked Crossref + OpenAlex), EN and ZH
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); txt = [cards.nth(i).inner_text() for i in range(cards.count())]
+            nb = [cards.nth(i).locator(".rn-badge").count() for i in range(cards.count())]
+            summ = pg.text_content("#rn-summary") or ""; stats = pg.text_content("#stats-row") or ""
+            if lang == "en":
+                ok = (len(txt) == 4 and nb == [1, 0, 1, 1] and "Retraction notice listed" in txt[0] and "10.5555/rn.notice" in txt[0] and "Retraction Watch data" in txt[0]
+                      and "Expression of concern listed" in txt[2] and "Only OpenAlex flags" in txt[3] and "Retraction / concern notices" in stats and "3 matched record" in summ and "Record found" in txt[0])
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+                cp = os.path.join(A.out, "references.csv"); d.value.save_as(cp); csv = open(cp, encoding="utf-8").read()
+                ok_csv = '"notices"' in csv.splitlines()[0] and "retraction 10.5555/rn.notice [retraction-watch]" in csv and "expression_of_concern" in csv and csv.count("[openalex]") == 1
+                check("reference check CSV lists notices", ok_csv, csv.splitlines()[0][-40:])
+            else:
+                ok = len(txt) == 4 and nb == [1, 0, 1, 1] and "列有撤稿声明" in txt[0] and "列有关注声明" in txt[2] and "撤稿或关注声明" in stats and "OpenAlex" in txt[3] and "有 3 条" in summ
+            check(f"reference check {lang} retraction notices", ok, f"badges={nb}, cards={len(txt)}")
+        except Exception as e: check(f"reference check {lang} retraction notices", False, str(e)[:160])
+    m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS); m.click("#btn-check")
+    m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
+    check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+
+    # 3c. readability profile (added 2026-12-05): EN essay, ZH synthetic text, .docx upload, 390 px, no network at all
+    ZHTEXT = "今天的作业是写一篇关于城市交通的短文。很多城市在早上和傍晚都会出现严重的交通拥堵，这不仅浪费了大家的时间，也让空气变得更差，所以越来越多的人开始讨论应该怎样改善公共交通、鼓励骑自行车和步行，以及如何更合理地规划道路和住宅区。公交车更准时以后，坐车的人就多了。"
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "readability.html"); pg.wait_for_timeout(400); n0 = len(ext)
+            pg.fill("#rd-text", ESSAY); pg.click("#btn-run"); pg.wait_for_selector("#results-panel:not(.hidden)", timeout=10000); pg.wait_for_timeout(200)
+            stats = (pg.text_content("#rd-stats") or ""); marks = pg.locator("#rd-doc .rl-long, #rd-doc .rl-vlong").count(); bars = pg.locator("#rd-hist svg rect.bar").count()
+            sr = (pg.locator("#rd-doc .sr-only").first.text_content() or "") if marks else ""; foc = pg.evaluate("document.activeElement.id"); st = pg.inner_text("#rd-status")
+            if lang == "en": ok = "Flesch Reading Ease" in stats and "Flesch-Kincaid" in stats and "long sentence" in sr and "Profile ready" in st
+            else: ok = "Flesch 易读度" in stats and "长句" in sr and "概况已生成" in st and "按英文计数" in pg.inner_text("#rd-detected")
+            ok = ok and marks >= 1 and bars == 7 and foc == "res-title" and "NaN" not in stats and "undefined" not in stats and len(ext) == n0
+            check(f"readability {lang} essay profile", ok, f"marks={marks}, bars={bars}, focus={foc}")
+            if lang == "zh":
+                pg.fill("#rd-text", ZHTEXT); pg.click("#btn-run"); pg.wait_for_timeout(300)
+                stats = (pg.text_content("#rd-stats") or ""); det = pg.inner_text("#rd-detected"); notes = pg.inner_text("#rd-notes")
+                ok = "按中文计数" in det and "Flesch" not in stats and "没有公认" in notes and pg.locator("#rd-doc .rl-vlong").count() == 1 and "个字" in stats and not re.search(r"[A-Za-z]{3,}", stats)
+                check("readability zh text in characters, no English formula", ok, f"{det[:20]} / {stats[:60]!r}")
+                pg.click("#btn-lang"); pg.wait_for_timeout(200)
+                check("readability language switch re-renders", "Counted as Chinese" in pg.inner_text("#rd-detected") and "Longest sentence" in (pg.text_content("#rd-stats") or ""))
+            else:
+                pg.fill("#rd-limit", "60"); pg.click("#btn-run"); pg.wait_for_timeout(200)
+                n60 = pg.locator("#rd-doc .rl-long, #rd-doc .rl-vlong").count()
+                pg.click("#btn-clear"); pg.wait_for_timeout(100)
+                pg.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")); pg.wait_for_function("document.getElementById('rd-text').value.length > 50", timeout=15000)
+                pg.click("#btn-run"); pg.wait_for_timeout(300)
+                okd = pg.is_visible("#results-panel") and int(re.sub(r"\D", "", pg.locator("#rd-stats .stat-card .v").first.text_content()) or 0) >= 1
+                pg.set_input_files("#file-input", {"name": "x.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4"}); pg.wait_for_timeout(200)
+                check("readability limit, .docx upload, unsupported type", n60 == 0 and okd and "Only .txt and .docx" in pg.inner_text("#rd-status") and len(ext) == n0, f"marks@60={n60}, docx={okd}")
+        except Exception as e: check(f"readability {lang}", False, str(e)[:160])
+    m = page(w=390); m.goto(B + "readability.html"); m.wait_for_timeout(300); m.fill("#rd-text", ESSAY); m.click("#btn-run"); m.wait_for_timeout(500)
+    m.screenshot(path=os.path.join(A.out, "readability_mobile.png"), full_page=True)
+    check("readability mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+    pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
+    check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
+
+    # 4. other pages, theme, mobile
+    for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html", "readability.html"]:
+        pg = page(); pg.goto(B + f); pg.wait_for_timeout(700); check("loads " + f, len(pg.inner_text("body")) > 200)
+    m = page(w=390); m.goto(B + "index.html#detect"); m.wait_for_timeout(800); m.screenshot(path=os.path.join(A.out, "mobile.png"))
+    check("mobile no horizontal overflow", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+
+    check("no page errors", not errs, "; ".join(errs[:3]))
+    bad = [u for u in ext if not any(h in u for h in ALLOWED_EXT) and not any(h in u for h in ("wikipedia.org", "openalex.org", "workers.dev", "api.crossref.org"))]
+    check("no unexpected external requests", not bad, ", ".join(sorted(bad)[:5]))
+    b.close()
+srv.shutdown()
+print(f"\n{len(FAILS)} failed" if FAILS else "\nALL PASS"); sys.exit(1 if FAILS else 0)

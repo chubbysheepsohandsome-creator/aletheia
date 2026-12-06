@@ -1,0 +1,3 @@
+# GitHub Pages (Jekyll) settings. Keep the autopilot QA tooling and notes out of the public site.
+exclude:
+  - autopilot
