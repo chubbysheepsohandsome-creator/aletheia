@@ -484,6 +484,9 @@ footer{border-top:1px solid var(--line)}
 .srcs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .srcs li{display:grid;grid-template-columns:30px minmax(0,1fr) 56px auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .srcs li.none{display:block;color:var(--fg-3)}
+.phr{margin:10px 0 0;padding-left:26px;display:grid;gap:8px;font:400 13px/1.5 var(--sans);color:var(--fg-2);max-width:760px}
+.phr li{overflow-wrap:anywhere}.phr q{color:var(--fg)}.phr small{display:block;color:var(--fg-3);font-size:12px}
+.phr .snum{display:inline-grid;width:22px;height:18px;font-size:11px;margin-left:3px;vertical-align:middle}
 .srcs .sx{font-size:12px;color:var(--fg-3)}.srcs .sx:hover,.srcs .sx:focus-visible{color:var(--accent)}
 .srcx{margin:10px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.srcx ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.srcx li{display:flex;gap:10px;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--fg-3)}.srcx li>span{min-width:0;overflow-wrap:anywhere;text-decoration:line-through}.srcx li .linkbtn{flex:none;font-size:12px}
 .snum{width:26px;height:22px;border-radius:6px;color:#fff;display:grid;place-items:center;font:600 12px var(--mono)}
@@ -2174,6 +2177,13 @@ function renderSim(scroll){
   for (const b of S.blocks) { html += esc(text.slice(pos, b.s)); html += `<mark class="sm" style="background:${col(b.n)}"><sup style="background:${ink(b.n)}">${b.n}</sup>${esc(text.slice(b.s, b.e))}</mark>`; pos = b.e; }
   html += esc(text.slice(pos));
   const fails = R.failed.wiki + R.failed.openalex, tried = R.searches ? R.searches.wiki + R.searches.openalex : R.queries * 2;
+  // transparency: the phrases that were searched online (the only parts of the text that left the browser)
+  const PH = A.searchedPhrases ? A.searchedPhrases(R, S) : [], phc = (k) => PH.filter(p => p.services.includes(k)).length, phWeb = phc("web");
+  const SV = { wiki: ["Wikipedia", "Wikipedia"], openalex: ["OpenAlex", "OpenAlex"], web: ["Web", "网页"] };
+  const phOpen = !!(sp.querySelector("#simPhrases") || {}).open;
+  const phr = PH.length ? `<details class="covmore" id="simPhrases"${phOpen ? " open" : ""}><summary>${bz(`Phrases searched online (${PH.length})`, `在线搜索的短语（${PH.length} 个）`)}</summary>
+    <p>${bz(`Only these ${PH.length} phrases left this browser, never the whole document. Each was searched as an exact phrase, ignoring case and punctuation: ${phc("wiki")} on Wikipedia, ${phc("openalex")} on OpenAlex${phWeb ? `, ${phWeb} on the web search` : ""}. “Counted in” shows the numbered sources whose counted match covers the phrase with the current filters.`, `只有下面这 ${PH.length} 个短语离开了这个浏览器，绝不会发送整篇文档。每个短语都按完整短语搜索（不分大小写、忽略标点）：${phc("wiki")} 个在 Wikipedia，${phc("openalex")} 个在 OpenAlex${phWeb ? `，${phWeb} 个在网络搜索` : ""}。“计入来源”列出在当前筛选条件下、匹配覆盖这个短语的编号来源。`)}</p>
+    <ol class="phr">${PH.map(p => `<li><q>${esc(p.text)}</q><small>${bz("Searched on: ", "搜索于：")}${p.services.map(k => bz(SV[k][0], SV[k][1])).join(" · ")} · ${p.sources.length ? bz("Counted in:", "计入来源：") + p.sources.map(n => `<span class="snum" style="background:${ink(n)}">${n}</span>`).join("") : bz("Counted in: none", "计入来源：无")}</small></li>`).join("")}</ol></details>` : "";
   sp.innerHTML = `<p class="sec-k">01 · ${bz("Similarity", "相似度")}</p>
     ${R.searchFailed ? `<p class="simwarn simbad"><b>${bz("Incomplete result.", "结果不完整。")}</b> ${bz(`${fails} of ${tried} online searches failed (network problem or the services' daily limit), so the percentage below is not reliable. Try again later or on another network.`, `${tried} 次在线搜索中有 ${fails} 次失败（网络问题或服务的每日限额），所以下面的百分比不可靠。请稍后或换个网络再试。`)}</p>` : ""}
     ${R.noQueries ? `<p class="simwarn">${bz("No phrase could be searched online: the text has no sentence of 10 or more English words. Only documents saved on this device were compared.", "没有可以在线搜索的短语：文本里没有 10 个英文词以上的句子。只和这台设备上保存的文档比较了。")}</p>` : ""}
@@ -2189,6 +2199,7 @@ function renderSim(scroll){
     <div class="simact"><button class="btn primary" id="simPdf">${bz("Download similarity report (PDF)", "下载相似度报告（PDF）")} <span class="arr">↓</span></button><button class="btn" id="simSave">${bz("Save this document on this device", "把这篇文档保存在本机")}</button></div>
     <p class="covnote" id="simSaveMsg">${bz("Saving keeps a copy only in this browser, so later checks can find overlap with it (like a class's earlier submissions). Nothing is uploaded. A later draft of the same piece will match its saved earlier draft; that is expected, not copying.", "保存只会在这个浏览器里留一份副本，之后的检查就能发现和它重复的内容（类似班里之前交过的作业）。不会上传任何内容。同一篇作业的新草稿会和保存过的旧草稿匹配，这是正常的，不是抄袭。")}</p>
     <h3 class="simh">${bz("Document with matches", "标出匹配的全文")}</h3><div class="simdoc">${html}</div>
+    ${phr}
     <details class="covmore"><summary>${bz("What this check can and cannot do", "这个检查能做什么、不能做什么")}</summary><p>${bz("It searches Wikipedia, OpenAlex's full-text index of scholarly works, the web (up to 20 phrases through Serper, which returns Google results), documents saved on this device, and any sources you add. It does not search paywalled articles, or other students' work in Turnitin's private database, so a low score does not mean the text is original. Only 40 phrases are searched on Wikipedia, 20 on the web and 15 on OpenAlex, and for OpenAlex only abstracts can be compared word for word, so copied passages between the phrases can be missed. Matches show shared wording, not misconduct: quotations, common phrases and shared task wording also match.", "它搜索 Wikipedia、OpenAlex 的学术全文索引、网页（最多 20 个短语，通过返回 Google 结果的 Serper）、这台设备上保存的文档，以及你添加的来源。它不搜索付费文章，也搜不到 Turnitin 私有数据库里其他学生的作业，所以分数低不代表文字是原创的。在线只在 Wikipedia 搜索 40 个短语、在网上搜索 20 个、在 OpenAlex 搜索 15 个，而且 OpenAlex 的论文只能逐词比对摘要，所以夹在这些短语之间的抄袭可能会漏掉。匹配只说明用词相同，不代表学术不端：引语、常见说法和相同的任务要求也会匹配。")}</p></details>`;
   const re = () => { simFilters = { excludeBibliography: $("#sfBib").checked, excludeQuotes: $("#sfQuote").checked, minWords: +$("#sfMin").value, excludeSources: simFilters.excludeSources || [] }; simPdfBlob = null; renderSim(); };
   ["#sfBib", "#sfQuote", "#sfMin"].forEach(k => $(k).addEventListener("change", re));

@@ -178,6 +178,8 @@
     const addSource = (key, o) => { if (byKey.has(key)) return byKey.get(key); const s = Object.assign({ id: key, phraseQ: new Set() }, o); byKey.set(key, s); sources.push(s); return s; };
     // OpenAlex gives each address a small free daily budget, so only every other phrase (at most 15) is searched there
     const QO = Q.map((q, qi) => qi).filter((qi, k) => k % 2 === 0).slice(0, 15);
+    // remember where each phrase was sent, so the report can list them (transparency: these are the only parts of the text that leave the browser)
+    if (opts.online) { Q.forEach((q) => { q.wiki = true; }); QO.forEach((qi) => { Q[qi].openalex = true; }); }
     let done = 0, total = Q.length + QO.length + 1, failed = { wiki: 0, openalex: 0, web: 0, pages: 0 }, searches = { wiki: Q.length, openalex: QO.length, pages: 0, web: 0, webPages: 0 };
     const ab = (e) => { if ((signal && signal.aborted) || (e && e.message === "cancelled")) throw new Error("cancelled"); };
     const tick = (stage) => { done++; prog({ stage, frac: Math.min(0.95, done / Math.max(1, total)) }); };
@@ -206,6 +208,7 @@
         total += 1;
         // at most 20 phrases, spread evenly through the text, go to the relay (one search credit each)
         const QW = Q.length <= 20 ? Q.map((q, qi) => qi) : Array.from({ length: 20 }, (_, k) => Math.floor((k * Q.length) / 20));
+        QW.forEach((qi) => { Q[qi].web = true; });
         jobs.push(post("/search", { queries: QW.map((qi) => Q[qi].q) })
           .then((j) => { webHits = (Array.isArray(j.results) ? j.results : []).map((h) => Object.assign({}, h, { queries: (h.queries || []).map((k) => QW[k]).filter((qi) => qi != null) })); searches.web = j.searched || 0; failed.web += j.failed || 0; })
           .catch((e) => { ab(e); searches.web = searches.web || 1; failed.web += searches.web; }).finally(() => tick("Searching the web")));
@@ -318,6 +321,17 @@
              bibliographyFound: P.bib >= 0 };
   }
 
+  // the phrases that were searched online, in document order, with where each was sent and which counted sources (numbers as in S) cover it
+  function searchedPhrases(R, S) {
+    const Q = (R && R.Q) || [], P = R && R.P; if (!P || !Q.length) return [];
+    const owner = new Map(); if (S && S.blocks) for (const b of S.blocks) for (let i = b.from; i <= b.to; i++) owner.set(i, b.n);
+    return Q.map((q, i) => {
+      const a = P.toks[q.tok[0]], z = P.toks[q.tok[q.tok.length - 1]];
+      const ns = [...new Set(q.tok.map((t) => owner.get(t)).filter((n) => n != null))].sort((x, y) => x - y);
+      return { n: i + 1, q: q.q, text: P.text.slice(a.s, z.e).replace(/\s+/g, " "), services: ["wiki", "openalex", "web"].filter((k) => q[k]), sources: ns };
+    });
+  }
+
   const fmtPct = (p) => (p <= 0 ? "0%" : p < 0.01 ? "<1%" : Math.round(p * 100) + "%");
   const PAL = [[255, 196, 196], [196, 222, 255], [204, 240, 204], [255, 226, 180], [230, 205, 250], [255, 210, 235], [200, 240, 240], [240, 240, 190], [215, 215, 215], [250, 215, 200], [210, 230, 200], [225, 215, 245]];
   const PAL_INK = [[176, 40, 40], [30, 90, 170], [30, 120, 60], [170, 100, 10], [120, 60, 170], [170, 40, 110], [20, 120, 120], [120, 120, 20], [90, 90, 90], [160, 80, 50], [70, 110, 50], [100, 80, 160]];
@@ -426,6 +440,17 @@
       }
       y += lh + 5;
     }
+    // appendix: the phrases that were searched online (so a reader can repeat a search)
+    const PH = searchedPhrases(R, S);
+    if (PH.length) {
+      newPage(); setF("normal", 9, C.mute); doc.text("APPENDIX · PHRASES SEARCHED ONLINE", MX, y); y += 20;
+      const cnt = (k) => PH.filter((p) => p.services.includes(k)).length, nWeb = cnt("web");
+      para(`Only these ${PH.length} phrases left the browser, never the whole document. Each was searched as an exact phrase, ignoring case and punctuation: ${cnt("wiki")} on Wikipedia, ${cnt("openalex")} on OpenAlex${nWeb ? `, ${nWeb} on the web search` : ""}. "Counted in" names the numbered sources whose counted match covers the phrase under the current filters; "none" means no counted match covers it.`, 8.5, C.mute);
+      y += 6; const SV = { wiki: "Wikipedia", openalex: "OpenAlex", web: "Web" };
+      PH.forEach((p) => { need(30); setF("bold", 8.5, C.mute); doc.text(String(p.n) + ".", MX, y);
+        para(`"${p.text}"`, 9, C.ink, "normal", W - 2 * MX - 22, MX + 22, 1.35);
+        para(`Searched on: ${p.services.map((k) => SV[k]).join(", ")} · Counted in: ${p.sources.length ? "source " + p.sources.join(", ") : "none"}`, 7.5, C.mute, "normal", W - 2 * MX - 22, MX + 22, 1.35); y += 4; });
+    }
     // footers
     const pages = doc.getNumberOfPages();
     for (let i = 1; i <= pages; i++) { doc.setPage(i); logo(MX, 26, 18); setF("bold", 8.5); doc.text("ALETHEIA", MX + 24, 39); setF("normal", 7.5, C.mute); doc.text(clean(`Similarity report · ${scanId}`), W - MX, 39, { align: "right" }); doc.setDrawColor(...C.line); doc.line(MX, 48, W - MX, 48);
@@ -433,6 +458,6 @@
     return doc.output("blob");
   }
 
-  const api = { check, summarise, recompare: compare, pdf, libList, libSave, libDelete, integrity, tokenize, prepare, pickQueries, fmtPct, PAL, PAL_INK, GROUP_EN, FLAG_EN, TYPE_EN, N };
+  const api = { check, summarise, searchedPhrases, recompare: compare, pdf, libList, libSave, libDelete, integrity, tokenize, prepare, pickQueries, fmtPct, PAL, PAL_INK, GROUP_EN, FLAG_EN, TYPE_EN, N };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AletheiaSim = api;
 })(typeof window !== "undefined" ? window : globalThis);

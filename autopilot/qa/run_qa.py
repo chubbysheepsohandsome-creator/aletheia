@@ -152,6 +152,25 @@ with sync_playwright() as p:
         big = pg.text_content("#simPanel .simbig"); srcs = pg.text_content("#simPanel .srcs") or ""
         check(f"similarity {lang} score", big and big.strip() not in ("0%", ""), big)
         check(f"similarity {lang} sources", "Markov" in srcs, srcs[:80].replace("\n", " "))
+        # 2026-12-07: the list of phrases searched online (transparency); EN and ZH
+        try:
+            ph = pg.evaluate("""() => { const d = document.querySelector('#simPanel #simPhrases'); if (!d) return null; d.open = true;
+                const li = [...d.querySelectorAll('.phr li')]; return { sum: d.querySelector('summary').innerText, n: li.length, txt: d.innerText,
+                  counted: li.filter(x => x.querySelector('.snum')).length, quotes: li.map(x => x.querySelector('q').textContent) }; }""")
+            okp = ph and ph["n"] >= 2 and ph["counted"] >= 1 and str(ph["n"]) in ph["sum"] and all(re.sub(r"\s+", " ", q) in re.sub(r"\s+", " ", SIMDOC) for q in ph["quotes"])
+            if lang == "en": okp = okp and "Phrases searched online" in ph["sum"] and "Wikipedia" in ph["txt"] and "OpenAlex" in ph["txt"] and "Web" in ph["txt"] and "Counted in" in ph["txt"]
+            else: okp = okp and "在线搜索的短语" in ph["sum"] and "计入来源" in ph["txt"] and "网页" in ph["txt"] and "Searched on" not in ph["txt"]
+            check(f"similarity {lang} phrases searched list", bool(okp), f"{ph and ph['n']} phrases, {ph and ph['counted']} counted, {ph and ph['sum'][:40]!r}")
+            if lang == "en":
+                pg.uncheck("#sfQuote") if pg.is_checked("#sfQuote") else pg.check("#sfQuote"); pg.wait_for_timeout(300)
+                st = pg.evaluate("() => { const d = document.querySelector('#simPanel #simPhrases'); return !!(d && d.open); }")
+                pg.click("#sfQuote"); pg.wait_for_timeout(300)
+                check("phrases list stays open after a filter change", st)
+            pg.set_viewport_size({"width": 390, "height": 900}); pg.wait_for_timeout(300)
+            ov = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            pg.locator("#simPhrases").screenshot(path=os.path.join(A.out, f"sim_phrases_{lang}_390.png"))
+            check(f"similarity {lang} phrases list fits 390 px", ov <= 0, f"overflow {ov}px"); pg.set_viewport_size({"width": 1360, "height": 900}); pg.wait_for_timeout(200)
+        except Exception as e: check(f"similarity {lang} phrases searched list", False, str(e)[:160])
         sr = pg.inner_text("#srStatus"); check(f"similarity {lang} result announced", ("Similarity check finished" if lang == "en" else "相似度检查完成") in sr, sr[:40])
         if lang == "en":
             check("similarity web source (mock relay)", "Music maths" in srcs, srcs[:120].replace("\n", " "))
@@ -177,6 +196,7 @@ with sync_playwright() as p:
                 sp = os.path.join(A.out, "similarity.pdf"); d.value.save_as(sp)
                 from pypdf import PdfReader
                 t = " ".join((x.extract_text() or "") for x in PdfReader(sp).pages); check("similarity PDF", "undefined" not in t and "NaN" not in t and "Sources" in t, f"{len(t)} chars")
+                check("similarity PDF lists phrases searched online", "PHRASES SEARCHED ONLINE" in t and "Searched on: Wikipedia" in t and "Counted in:" in t, f"{len(t)} chars")
             except Exception as e: check("similarity PDF", False, str(e)[:120])
             pg.click('.modes [data-mode="deep"]'); pg.wait_for_timeout(300); check("mode switch hides similarity panel", pg.is_hidden("#simPanel"))
         if lang == "zh":
