@@ -35,6 +35,10 @@ try:
     check("refnotices unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP refnotices unit tests (node not installed)")
 try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_refparse.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("refparse unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP refparse unit tests (node not installed)")
+try:
     r = subprocess.run(["node", os.path.join(HERE, "test_i18n.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("EN/ZH audit (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP EN/ZH audit (node not installed)")
@@ -50,7 +54,12 @@ def cr_work(doi, title, fam, year, upd=()):
 CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and lunar sleep cycles in adults", "Smith", 2019,
                                       [("retraction", "10.5555/rn.notice", "publisher"), ("retraction", "10.5555/rn.notice", "retraction-watch")]),
       "10.5555/rn.clean": cr_work("10.5555/rn.clean", "A tidy study of garden snails", "Lee", 2020),
-      "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")])}
+      "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")]),
+      # added 2026-12-09: a DOI whose record has a different title than the reference, and that record is retracted
+      "10.5555/rn.other": cr_work("10.5555/rn.other", "Magnetic fields of distant synthetic asteroids", "Nguyen", 2017, [("retraction", "10.5555/rn.othernotice", "retraction-watch")])}
+# two references whose DOI resolves to a record with a different title (one of those records lists a retraction notice)
+REFS_DOI = ("Taylor, R. (2017). School gardens and reading scores in rural towns. Journal of Synthetic Tests, 3, 5-9. https://doi.org/10.5555/rn.other\n\n"
+            "Lee, K. (2020). Weekend sleep and maths homework in teenagers. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean")
 OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
 REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
         "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
@@ -255,7 +264,35 @@ with sync_playwright() as p:
                 ok = len(txt) == 4 and nb == [1, 0, 1, 1] and "列有撤稿声明" in txt[0] and "列有关注声明" in txt[2] and "撤稿或关注声明" in stats and "OpenAlex" in txt[3] and "有 3 条" in summ
             check(f"reference check {lang} retraction notices", ok, f"badges={nb}, cards={len(txt)}")
         except Exception as e: check(f"reference check {lang} retraction notices", False, str(e)[:160])
-    m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS); m.click("#btn-check")
+    # 3b2. reference check: DOI resolves to a record with a different title (added 2026-12-09) -> DOI badge + softer notice box, EN and ZH
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS_DOI); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); n = cards.count(); txt = [cards.nth(i).inner_text() for i in range(n)]
+            cnt = lambda sel: [cards.nth(i).locator(sel).count() for i in range(n)]
+            db, sb, rb, soft = cnt(".doi-badge"), cnt(".rn-doi-badge"), cnt(".rn-badge"), cnt(".rn-box.soft")
+            summ = pg.text_content("#rn-summary") or ""; stats = pg.text_content("#stats-row") or ""
+            base = n == 2 and db == [1, 1] and sb == [1, 0] and rb == [0, 0] and soft == [1, 0] and "10.5555/rn.othernotice" in txt[0]
+            if lang == "en":
+                ok = (base and "DOI points to a different title" in txt[1] and "Notice on the DOI's record" in txt[0] and "may not be about the work" in txt[0]
+                      and "the DOI belongs to a record with a different title" in txt[1] and "DOI → different title2" in stats
+                      and "Retraction / concern notices" not in stats and "1 reference(s) have a DOI" in summ and "matched record" not in summ)
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+                cp = os.path.join(A.out, "references_doi.csv"); d.value.save_as(cp); csv = open(cp, encoding="utf-8").read()
+                ok_csv = csv.splitlines()[0].endswith('"doi_title_mismatch"') and "[record of the cited DOI; title differs] retraction 10.5555/rn.othernotice [retraction-watch]" in csv and csv.count('"yes"') == 2
+                check("reference check CSV marks DOI title mismatch", ok_csv, csv.splitlines()[0][-60:])
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-html")
+                hp = os.path.join(A.out, "references_doi.html"); d.value.save_as(hp); html = open(hp, encoding="utf-8").read()
+                check("reference check HTML report explains DOI mismatch", html.count('class="dm"') == 3 and "1 reference(s) have a DOI" in html, str(html.count('class="dm"')))
+            else:
+                eng = [w for w in ["different title", "Notice on", "belongs to", "Differs", "title similarity"] if any(w in x for x in txt)]
+                ok = (base and "DOI 指向其他标题" in txt[1] and "DOI 对应记录列有声明" in txt[0] and "这个 DOI 对应的记录标题不同" in txt[1]
+                      and "DOI 指向其他标题" in stats and "撤稿或关注声明" not in stats and "有 1 条参考文献" in summ and not eng)
+            check(f"reference check {lang} DOI points to a different title", ok, f"doi={db}, soft={sb}, rn={rb}, box={soft}, stats={stats[-60:]!r}")
+        except Exception as e: check(f"reference check {lang} DOI points to a different title", False, str(e)[:160])
+    m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")
     m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
     check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
 
