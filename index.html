@@ -232,8 +232,15 @@ textarea#input::placeholder{color:var(--fg-3)}
 .doc .blk-eq{font-family:var(--mono);font-size:12.5px;opacity:.75;margin:2px 0}.doc .blk-x em{font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);margin-right:8px}
 .doc .blk-h{font:600 14px var(--sans);letter-spacing:.04em;color:var(--fg-2)}
 .s{padding:1px 0;cursor:pointer;transition:background-color .16s var(--ease);box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.s.segai{box-shadow:inset 0 -2px 0 #1c8ca0}
-.s.segai.seglead{box-shadow:inset 0 -2px 0 #d9962b}
+.s.segai{border-bottom:2px solid #1c8ca0}
+.s.segai.seglead{border-bottom:2px dashed #d9962b}
+/* 2026-12-10 (WCAG 1.4.1): a shape marker per highlighted sentence, so the levels do not differ by colour alone. Display only. */
+.s.strong::before,.s.moderate::before,.showhuman .s.human::before,.lgmk{font:600 .6em/1 var(--sans);vertical-align:.3em;margin-right:.3em;opacity:.6;font-style:normal}
+.s.strong::before{content:"▲";content:"▲"/""}.s.moderate::before{content:"△";content:"△"/""}.showhuman .s.human::before{content:"○";content:"○"/""}
+.legend .lgmk{font-size:10px;margin:0 -2px 0 -3px;vertical-align:1px}.legend em{font-style:normal}.legend span[hidden]{display:none}
+.lgline{display:inline-block;width:18px;height:0;border-bottom:2px solid #1c8ca0}.lgline.lead{border-bottom-style:dashed;border-bottom-color:#d9962b}
+#doc .sr-only{user-select:none;-webkit-user-select:none}.s .srh{display:none}.showhuman .s .srh{display:block}
+@media (forced-colors:active){.s.segai,.s.segai.seglead,.lgline{border-bottom-color:CanvasText}.s.strong::before,.s.moderate::before,.showhuman .s.human::before{opacity:1}.sw{border:1px solid CanvasText}.s mark.aw{forced-color-adjust:none;background:Mark;color:MarkText}}
 .covbox{display:flex;gap:18px;align-items:center;border:1px solid var(--line,#ddd);border-radius:10px;padding:14px 18px;margin:6px 0 18px}
 .covpct{font:600 40px/1 var(--serif);min-width:96px}
 .s.strong{background:var(--hl-strong)} .s.moderate{background:var(--hl-moderate)} .showhuman .s.human{background:var(--hl-human)}
@@ -775,7 +782,7 @@ table.evt td,table.sig td{vertical-align:top}
         <aside class="panel summary sec" id="summary"></aside>
         <div>
           <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p>
-            <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
+            <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i><b class="lgmk" aria-hidden="true">▲</b>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i><b class="lgmk" aria-hidden="true">△</b>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i><b class="lgmk" aria-hidden="true">○</b>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><span id="lgSeg" hidden><i class="lgline" aria-hidden="true"></i><em class="en-i">AI-like segment (solid underline)</em><em class="zh-i">AI 式片段（实线下划线）</em></span><span id="lgLead" hidden><i class="lgline lead" aria-hidden="true"></i><em class="en-i">Screening lead (dashed underline)</em><em class="zh-i">筛查线索（虚线下划线）</em></span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
             <div class="doc" id="doc"></div><div class="detail" id="detail"></div></div>
           <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2>Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p>
             <div class="pbars" id="pbars"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
@@ -2495,6 +2502,7 @@ function render(r){
   $("#newScan").onclick = () => { input.value = ""; setFile(null); updateCount(); $("#results").style.display = "none"; { const fl = $("#donFloat"); if (fl) fl.classList.remove("show"); } window.scrollTo({ top: 0, behavior: (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" }); input.focus(); };
 
   $("#doc").innerHTML = docHtml(r);
+  { const lg = $("#lgSeg"), ll = $("#lgLead"); if (lg) lg.hidden = !r.sentences.some(s => s.segAI && !s.segLead); if (ll) ll.hidden = !r.sentences.some(s => s.segLead); }
   bindSentences(r);
 
   // Paragraph bars
@@ -2528,12 +2536,22 @@ function docHtml(r){
   return r.blocks.map(b => {
     if (b.type === "prose" || b.type === "list-prose") {
       const ss = bySent.get(b.i) || [];
-      return `<p data-b="${b.i}">` + ss.map(({ s, idx }) => `<span class="s ${s.cat}${s.segAI ? " segai" : ""}${s.segLead ? " seglead" : ""}" data-i="${idx}">${markedText(s)}</span>`).join(" ") + `</p>`;
+      return `<p data-b="${b.i}">` + ss.map(({ s, idx }) => `<span class="s ${s.cat}${s.segAI ? " segai" : ""}${s.segLead ? " seglead" : ""}" data-i="${idx}">${srLabel(s)}${markedText(s)}</span>`).join(" ") + `</p>`;
     }
     if (b.type === "heading") return `<p class="blk-h" data-b="${b.i}">${esc(b.text.replace(/^#+\s*/, ""))}</p>`;
     if (b.type === "equation") return `<p class="blk-x blk-eq" data-b="${b.i}" title="Formula lines are shown but not scored">${esc(b.text)}</p>`;
     return `<p class="blk-x" data-b="${b.i}"><em>${TYPE_LABEL[b.type] || "Excluded"}</em>${esc(b.text)}</p>`;
   }).join("");
+}
+// 2026-12-10 (WCAG 1.4.1): screen-reader label per highlighted sentence (EN/ZH); the human-like label is read only while
+// "Show human-like" is on. Display only: reads s.cat / s.segAI / s.segLead, changes nothing about how they are computed.
+const SR_CAT = { strong: ["Strong AI-like signals", "强烈的 AI 式信号"], moderate: ["Moderate AI-like signals", "中等的 AI 式信号"], human: ["Human-like signals", "像人写的信号"] };
+function srLabel(s){
+  let h = "";
+  const c = SR_CAT[s.cat];
+  if (c) h += `<span class="sr-only${s.cat === "human" ? " srh" : ""}">${bz(c[0] + ": ", c[1] + "：")}</span>`;
+  if (s.segAI) h += `<span class="sr-only">${s.segLead ? bz("Screening lead: ", "筛查线索：") : bz("In a highlighted AI-like segment: ", "位于标注的 AI 式片段：")}</span>`;
+  return h;
 }
 // V1.8.4 (test): words inside flagged segments that pulled the segment score up and that are typical of AI text.
 function markedText(s){

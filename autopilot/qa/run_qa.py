@@ -46,6 +46,10 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_readtext.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("readtext unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP readtext unit tests (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_highlights.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("highlight label unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP highlight label unit tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -138,12 +142,49 @@ with sync_playwright() as p:
         check("similarity error message renders (no raw markup) and is announced", "could not finish" in mt and "<span" not in mt and "mock failure" in mt and "could not finish" in st2, f"{mt[:80]!r} / {st2[:40]!r}")
         m2.close()
     except Exception as e: check("a11y checks", False, str(e)[:160])
+    # 1c. highlighted document (2026-12-10, WCAG 1.4.1): levels differ by shape marker + underline style + sr label, not colour alone
+    HL = """() => { const q = s => [...document.querySelectorAll('#doc ' + s)], cs = (e, p) => getComputedStyle(e, p || null);
+        const vis = e => [...e.querySelectorAll('.en-i,.zh-i')].filter(x => cs(x).display !== 'none').map(x => x.textContent).join('');
+        const lab = el => [...el.querySelectorAll(':scope > .sr-only')].filter(x => cs(x).display !== 'none').map(vis).join('');
+        const st = q('.s.strong'), md = q('.s.moderate'), hu = q('.s.human'), sg = q('.s.segai:not(.seglead)'), ld = q('.s.seglead');
+        return { ns: st.length, nm: md.length, nh: hu.length, nsg: sg.length, nld: ld.length, labelled: [...st, ...md].filter(e => lab(e).length).length,
+          mS: st[0] ? cs(st[0], '::before').content : '', mM: md[0] ? cs(md[0], '::before').content : '', mH: hu[0] ? cs(hu[0], '::before').content : '',
+          lS: st[0] ? lab(st[0]) : '', lM: md[0] ? lab(md[0]) : '', lH: hu[0] ? lab(hu[0]) : '', lSeg: sg[0] ? lab(sg[0]) : '',
+          bS: sg[0] ? cs(sg[0]).borderBottomStyle : '', bL: ld[0] ? cs(ld[0]).borderBottomStyle : '',
+          lgSeg: cs(document.getElementById('lgSeg')).display !== 'none', lgLead: cs(document.getElementById('lgLead')).display !== 'none',
+          copy: document.querySelector('#doc .sr-only') ? cs(document.querySelector('#doc .sr-only')).userSelect : '' }; }"""
+    try:
+        hd = pg.evaluate(HL)
+        okseg = hd["nsg"] > 0 and hd["bS"] == "solid" and "In a highlighted AI-like segment" in hd["lSeg"] and hd["lgSeg"] and hd["lgLead"] == (hd["nld"] > 0) and (hd["nld"] == 0 or hd["bL"] == "dashed") and hd["copy"] == "none"
+        check("highlights: AI-like segments solid underline + sr label, legend matches", okseg, f"segai={hd['nsg']}({hd['bS']}) leads={hd['nld']}({hd['bL']}) legend={hd['lgSeg']}/{hd['lgLead']} label={hd['lSeg'][:45]!r} copy={hd['copy']}")
+        hoff = (hd["mH"], hd["lH"]); pg.check("#showHuman"); hon = pg.evaluate(HL); pg.uncheck("#showHuman")
+        check("highlights: human-like marker and label only while shown", hd["nh"] > 0 and hoff[0] == "none" and "Human-like" not in hoff[1] and "○" in hon["mH"] and hon["lH"].startswith("Human-like signals"), f"human={hd['nh']} off={hoff} on={(hon['mH'], hon['lH'][:30])}")
+        h2 = page(); h2.goto(B + "index.html#detect"); h2.wait_for_timeout(1000)
+        h2.select_option("#sample", "ai"); h2.wait_for_timeout(300); h2.click("#go")
+        h2.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); h2.wait_for_timeout(400)
+        h3 = h2.evaluate(HL)
+        okh = h3["ns"] + h3["nm"] > 0 and h3["labelled"] == h3["ns"] + h3["nm"] and (h3["ns"] == 0 or ("▲" in h3["mS"] and h3["lS"].startswith("Strong AI-like signals: "))) and (h3["nm"] == 0 or ("△" in h3["mM"] and h3["lM"].startswith("Moderate AI-like signals: ")))
+        check("highlights: shape marker and sr label on every strong/moderate sentence", okh, f"strong={h3['ns']} moderate={h3['nm']} labelled={h3['labelled']} marker={h3['mS']!r}/{h3['mM']!r} label={h3['lS'][:30]!r}")
+        h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
+        fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
+        h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
+        fc = h2.evaluate("() => { const e = document.getElementById('qaLead'); return [getComputedStyle(e).borderBottomStyle, getComputedStyle(e, '::before').content, getComputedStyle(e).borderBottomColor]; }")
+        check("highlights: screening lead dashed; cues survive forced colours", fl == "dashed" and fc[0] == "dashed" and "▲" in fc[1], f"lead={fl} forced={fc}")
+        h2.close()
+    except Exception as e: check("highlight cue checks", False, str(e)[:160])
     for m in ["v196", "seg07", "current"]:
         if pg.locator(f'#modelBar [data-model="{m}"]').count():
             pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t)
     pg.click("#langBtn"); pg.wait_for_timeout(400)
     zh = pg.eval_on_selector_all("#deepPanel .zh-i", "a=>a.filter(x=>getComputedStyle(x).display!=='none').length")
-    check("Chinese toggle shows ZH text", zh > 0, str(zh)); pg.click("#langBtn"); pg.wait_for_timeout(300)
+    check("Chinese toggle shows ZH text", zh > 0, str(zh))
+    try:
+        zl = pg.evaluate("""() => { const vis = e => e ? [...e.querySelectorAll('.en-i,.zh-i')].filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent).join('') : '';
+            const s = document.querySelector('#doc .s > .sr-only:not(.srh)'), seg = document.getElementById('lgSeg');
+            return [vis(s), getComputedStyle(seg).display !== 'none' ? vis(seg) : '-', document.querySelector('.legend').innerText]; }""")
+        check("highlights: sr label and legend in ZH", re.search(r"[一-鿿]", zl[0] or "") and "AI-like" not in zl[0] and (zl[1] == "-" or "实线下划线" in zl[1]) and "强烈的 AI 式信号" in zl[2], str(zl)[:120])
+    except Exception as e: check("highlights: sr label and legend in ZH", False, str(e)[:120])
+    pg.click("#langBtn"); pg.wait_for_timeout(300)
     try:
         with pg.expect_download(timeout=120000) as d:
             pg.click("#mkPdf"); pg.wait_for_timeout(3000); pg.click("#pdfSave")
