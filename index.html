@@ -1917,6 +1917,7 @@ async function handleFile(f){
       text = await extractPdf(buf);
       if (wordCount(text) < 20) throw new Error("Almost no text was found. This PDF may be a scanned image. Scanned PDFs need OCR, which the free version doesn't do.");
     } else if (ext === "docx") {
+      if (head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11 && head[3] === 0xE0) throw new Error("This looks like a password-protected or old-format Word file. Remove the password or save it as .docx in Word, then try again.");
       if (head[0] !== 0x50 || head[1] !== 0x4B) throw new Error("This doesn't look like a valid .docx file.");
       // own reader first: keeps equations (as linear text), table cells and headings; mammoth's raw text drops equations
       try {
@@ -1928,7 +1929,9 @@ async function handleFile(f){
       } catch (e) {
         console.warn("docx reader fell back to mammoth", e);
         if (!window.mammoth) await loadScript("mammoth.browser.min.js");
-        const r = await window.mammoth.extractRawText({ arrayBuffer: buf });
+        let r;
+        try { r = await window.mammoth.extractRawText({ arrayBuffer: buf }); }
+        catch (e2) { console.warn("mammoth could not read the file", e2); throw new Error("This .docx file is damaged and could not be read. Try opening it in Word and saving it again, or paste the text."); }
         text = r.value;
       }
     } else {
@@ -1936,6 +1939,7 @@ async function handleFile(f){
       if (/\u0000/.test(text.slice(0, 2000))) throw new Error("This file appears to be binary, not plain text.");
     }
     text = text.replace(/\n{3,}/g, "\n\n").trim();
+    if (!wordCount(text)) throw new Error("No text was found in this file.");
     if (docxSrc) docxSrc.text = text;
     input.value = text; setFile(name); setTab("paste"); updateCount();
     showMsg(`Extracted ${wordCount(text).toLocaleString()} words. Review the text below, then press Analyse.`, "info");
@@ -2825,7 +2829,7 @@ var ZH2 = {
 "That file is larger than 10 MB. Please upload a smaller file or paste the text.":"文件超过 10 MB。请上传更小的文件，或直接粘贴文字。",
 "Old .doc files aren't supported. Please save as .docx or PDF.":"不支持旧版 .doc 文件。请另存为 .docx 或 PDF。","Unsupported file type. Use .txt, .docx or .pdf.":"不支持这种文件类型。请使用 .txt、.docx 或 .pdf。","PDFs over 200 pages aren't supported in the free version.":"免费版不支持超过 200 页的 PDF。",
 "This doesn't look like a valid PDF.":"这不像是有效的 PDF 文件。","Almost no text was found. This PDF may be a scanned image. Scanned PDFs need OCR, which the free version doesn't do.":"几乎没有找到文字。这个 PDF 可能是扫描图片，需要文字识别（OCR），免费版不支持。",
-"This doesn't look like a valid .docx file.":"这不像是有效的 .docx 文件。","This file appears to be binary, not plain text.":"这个文件似乎是二进制文件，不是纯文本。","Could not read that file.":"无法读取这个文件。",
+"This doesn't look like a valid .docx file.":"这不像是有效的 .docx 文件。","This file appears to be binary, not plain text.":"这个文件似乎是二进制文件，不是纯文本。","Could not read that file.":"无法读取这个文件。","This looks like a password-protected or old-format Word file. Remove the password or save it as .docx in Word, then try again.":"这看起来是设有密码的 Word 文件或旧格式的 Word 文件。请在 Word 中取消密码或另存为 .docx，然后重试。","This .docx file is damaged and could not be read. Try opening it in Word and saving it again, or paste the text.":"这个 .docx 文件已损坏，无法读取。请在 Word 中打开并重新保存，或直接粘贴文字。","No text was found in this file.":"这个文件中没有找到文字。",
 "Loading Deep Scan models…":"正在加载深度扫描模型…","Deep Scan cancelled.":"深度扫描已取消。","Building PDF report…":"正在生成 PDF 报告…","Download PDF report":"下载 PDF 报告","Building annotated copy…":"正在生成标注副本…",
 "Standard engine: preprocessing, 23 features, GBM document model":"标准引擎：预处理、23 个特征、GBM 文档模型","n-gram stylometric model and register analysis on the full document":"全文 n-gram 文体模型与文体类型分析",
 "Paragraph-level n-gram scoring":"段落级 n-gram 评分","Sentence counts for window and bootstrap analysis":"为窗口和自助法分析统计句子","Combining evidence":"综合证据","AI coverage: overlapping segment scoring":"AI 覆盖率：重叠片段评分",

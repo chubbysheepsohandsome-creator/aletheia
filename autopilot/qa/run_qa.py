@@ -8,6 +8,7 @@ import sys, os, re, json, glob, time, threading, subprocess, argparse, urllib.pa
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser(); ap.add_argument("site"); ap.add_argument("--expect-version", default=None); ap.add_argument("--out", default="/tmp/qa_out"); ap.add_argument("--chrome", default=None)
+ap.add_argument("--update-snapshot", action="store_true", help="rewrite autopilot/qa/snapshot.json from this run (only when the owner has deliberately changed the detector)")
 A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__)); PORT = 8766; B = f"http://localhost:{PORT}/"
 FAILS = []
@@ -24,6 +25,17 @@ WIKI = "A Markov chain or Markov process is a stochastic process describing a se
 WEBPAGE = "Music maths blog. Python turns the chords into counts and Excel uses matrix powers and random numbers to generate twelve chord sections of a new piece of music for the listener."
 SIMDOC = open(os.path.join(HERE, "sample_similarity.txt")).read()
 ALLOWED_EXT = ("pagead2.googlesyndication.com",)
+# detector snapshot (added 2026-12-11): the headline % and highlight counts the detector gives the synthetic QA texts.
+# Any change fails QA: the detector is frozen while the owner is away. Rewrite only with --update-snapshot.
+SNAP_PATH = os.path.join(HERE, "snapshot.json"); OBS = {}
+def pct(t):
+    m = re.search(r"(\d{1,3}(?:\.\d+)?)\s*%", t or ""); return float(m.group(1)) if m else None
+def fingerprint(t, key):
+    """Finer values from the Deep Scan panel text (whitespace collapsed), so a change hidden under a 100% headline is still caught. Timing is left out."""
+    g = lambda rx: (lambda m: m.group(1) if m else None)(re.search(rx, t or ""))
+    w = g(r"Wording that raised the score\s*(.*?)\s*In our samples")
+    OBS.update({key + " %": pct(t), key + " whole-document score": g(r"Whole-document score (\d+) / 100"), key + " after seg-0.6 %": g(r"seg-0\.6\s*(\d+)%"),
+                key + " style": g(r"(?i)writing style\D{0,20}?(\d)\s*/\s*5"), key + " interval": g(r"interval (\d+[–-]\d+)"), key + " words": re.sub(r"\s+", " ", w).strip() if w else None})
 
 # 0. node unit tests for simweb.js (no browser)
 try:
@@ -119,7 +131,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); pg.wait_for_timeout(400)
         return re.sub(r"\s+", " ", pg.text_content("#deepPanel") or "")
     for lv, st, nm in [(None, False, "General"), ("1", True, "High"), ("2", True, "Very high")]:
-        t = run(lv, st); check(f"deep scan {nm}", "%" in t and "undefined" not in t and "NaN" not in t, t[:90])
+        t = run(lv, st); check(f"deep scan {nm}", "%" in t and "undefined" not in t and "NaN" not in t, t[:90]); fingerprint(t, f"sample_essay {nm}")
     # 1b. accessibility (2026-12-03): live announcement, focus to results, progressbar, arrow keys in tabs and radio groups
     try:
         sr = pg.inner_text("#srStatus").strip(); foc = pg.evaluate("document.activeElement && document.activeElement.id")
@@ -155,6 +167,7 @@ with sync_playwright() as p:
           copy: document.querySelector('#doc .sr-only') ? cs(document.querySelector('#doc .sr-only')).userSelect : '' }; }"""
     try:
         hd = pg.evaluate(HL)
+        OBS.update({"sample_essay strong": hd["ns"], "sample_essay moderate": hd["nm"], "sample_essay human-like": hd["nh"], "sample_essay segment sentences": hd["nsg"], "sample_essay leads": hd["nld"]})
         okseg = hd["nsg"] > 0 and hd["bS"] == "solid" and "In a highlighted AI-like segment" in hd["lSeg"] and hd["lgSeg"] and hd["lgLead"] == (hd["nld"] > 0) and (hd["nld"] == 0 or hd["bL"] == "dashed") and hd["copy"] == "none"
         check("highlights: AI-like segments solid underline + sr label, legend matches", okseg, f"segai={hd['nsg']}({hd['bS']}) leads={hd['nld']}({hd['bL']}) legend={hd['lgSeg']}/{hd['lgLead']} label={hd['lSeg'][:45]!r} copy={hd['copy']}")
         hoff = (hd["mH"], hd["lH"]); pg.check("#showHuman"); hon = pg.evaluate(HL); pg.uncheck("#showHuman")
@@ -163,6 +176,7 @@ with sync_playwright() as p:
         h2.select_option("#sample", "ai"); h2.wait_for_timeout(300); h2.click("#go")
         h2.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); h2.wait_for_timeout(400)
         h3 = h2.evaluate(HL)
+        fingerprint(re.sub(r"\s+", " ", h2.text_content("#deepPanel") or ""), "demo ai sample"); OBS.update({"demo ai sample strong": h3["ns"], "demo ai sample moderate": h3["nm"]})
         okh = h3["ns"] + h3["nm"] > 0 and h3["labelled"] == h3["ns"] + h3["nm"] and (h3["ns"] == 0 or ("▲" in h3["mS"] and h3["lS"].startswith("Strong AI-like signals: "))) and (h3["nm"] == 0 or ("△" in h3["mM"] and h3["lM"].startswith("Moderate AI-like signals: ")))
         check("highlights: shape marker and sr label on every strong/moderate sentence", okh, f"strong={h3['ns']} moderate={h3['nm']} labelled={h3['labelled']} marker={h3['mS']!r}/{h3['mM']!r} label={h3['lS'][:30]!r}")
         h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
@@ -174,7 +188,14 @@ with sync_playwright() as p:
     except Exception as e: check("highlight cue checks", False, str(e)[:160])
     for m in ["v196", "seg07", "current"]:
         if pg.locator(f'#modelBar [data-model="{m}"]').count():
-            pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t)
+            pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t); OBS[f"sample_essay model {m} %"] = pct(t)
+    if A.update_snapshot:
+        json.dump(OBS, open(SNAP_PATH, "w"), indent=1, sort_keys=True); print("WROTE " + SNAP_PATH)
+    try:
+        SNAP = json.load(open(SNAP_PATH))
+        diff = {k: (SNAP.get(k), OBS.get(k)) for k in sorted(set(SNAP) | set(OBS)) if SNAP.get(k) != OBS.get(k)}
+        check("detector snapshot unchanged", not diff and len(OBS) >= 30, f"{len(OBS)} values" if not diff else "expected/got " + "; ".join(f"{k}: {a} -> {b}" for k, a, b in [(k,) + v for k, v in diff.items()])[:300])
+    except FileNotFoundError: check("detector snapshot unchanged", False, "autopilot/qa/snapshot.json missing")
     pg.click("#langBtn"); pg.wait_for_timeout(400)
     zh = pg.eval_on_selector_all("#deepPanel .zh-i", "a=>a.filter(x=>getComputedStyle(x).display!=='none').length")
     check("Chinese toggle shows ZH text", zh > 0, str(zh))
@@ -371,6 +392,48 @@ with sync_playwright() as p:
     check("readability mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
+
+    # 3d. upload fuzz (added 2026-12-11): malformed .docx files from make_fuzz.py must give a readable EN/ZH message,
+    # never a page error, a hang, raw library text or (for a damaged body) a silent empty report; valid odd files still load.
+    try:
+        fzd = os.path.join(A.out, "fuzz"); r = subprocess.run([sys.executable, os.path.join(HERE, "make_fuzz.py"), fzd], capture_output=True, text=True, timeout=120)
+        FZ = json.loads(r.stdout); RAW = re.compile(r"ZIP archive|Failed to fetch|Missing word|Unsupported ZIP|Corrupted|Bug :|jszip|xmldom|End of data|TypeError|undefined")
+        CJK = re.compile(r"[一-鿿]")
+        for lang in ["en", "zh"]:
+            bad = []; e0 = len(errs)
+            for c in FZ:
+                pg = page(lang); pg.goto(B + "process.html"); pg.wait_for_timeout(200); t0 = time.time()
+                pg.set_input_files("#file-input", os.path.join(fzd, c["file"]))
+                pg.wait_for_function("document.getElementById('status-msg').textContent.trim() || !document.getElementById('main-results').classList.contains('hidden')", timeout=30000)
+                pg.wait_for_timeout(150); st = pg.text_content("#status-msg").strip(); shown = pg.is_visible("#main-results"); dt = time.time() - t0
+                ok = (shown and not st) if c["expect"] == "ok" else (st and not shown and not RAW.search(st) and (lang == "en" or CJK.search(st)) and dt < 10)
+                if c["kind"] == "ole": ok = ok and ("password" in st if lang == "en" else "密码" in st)
+                if c["kind"] == "toobig": ok = ok and "100 MB" in st
+                if not ok: bad.append(f"{c['file']}: {st[:60]!r} shown={shown} {dt:.1f}s")
+                pg.close()
+            check(f"upload fuzz: Writing Process, {len(FZ)} malformed/odd .docx files ({lang})", not bad and len(errs) == e0, "; ".join(bad)[:300] or f"{len(FZ)} files")
+        pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(200)
+        pg.set_input_files("#file-input", [os.path.join(fzd, "bad_xml.docx"), os.path.join(HERE, "fx", "rich.docx")]); pg.wait_for_timeout(1500)
+        st = pg.text_content("#status-msg")
+        check("upload fuzz: a damaged file next to a good one (good one still loads)", pg.is_visible("#main-results") and "damaged" in st, f"{st[:70]!r}")
+        pg.close()
+        SUB = ["empty.docx", "ole_header.docx", "truncated_half.docx", "corrupt_deflate.docx", "no_paragraphs.docx", "stored.docx"]
+        for url, inp, box in [("index.html#detect", "#file", "#msg"), ("readability.html", "#file-input", "#rd-status")]:
+            for lang in ["en", "zh"]:
+                pg = page(lang); pg.goto(B + url); pg.wait_for_timeout(600); bad = []; e0 = len(errs)
+                for f in SUB:
+                    pg.evaluate(f"document.querySelector('{box}').textContent=''")
+                    pg.set_input_files(inp, os.path.join(fzd, f))
+                    pg.wait_for_function(f"(()=>{{const t=document.querySelector('{box}').textContent.trim(); return t && !/…$/.test(t)}})()", timeout=30000)
+                    st = pg.inner_text(box).strip(); good = f == "stored.docx"
+                    ok = not RAW.search(st) and (lang == "en" or CJK.search(st))
+                    if good: ok = ok and (("421" in st) if "index" in url else ("loaded" in st or "已载入" in st))
+                    if f == "ole_header.docx": ok = ok and ("password" in st if lang == "en" else "密码" in st)
+                    if f == "no_paragraphs.docx": ok = ok and ("No text was found" in st if lang == "en" else "没有找到文字" in st)
+                    if not ok: bad.append(f"{f}: {st[:60]!r}")
+                pg.close()
+                check(f"upload fuzz: {url.split('#')[0]} damaged .docx messages ({lang})", not bad and len(errs) == e0, "; ".join(bad)[:300] or f"{len(SUB)} files")
+    except Exception as e: check("upload fuzz", False, str(e)[:200])
 
     # 4. other pages, theme, mobile
     for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html", "readability.html"]:

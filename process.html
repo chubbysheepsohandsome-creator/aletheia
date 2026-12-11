@@ -241,7 +241,15 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       pdfBtn: 'PDF report', pdfTip: 'Download this report as a PDF (in English). File names appear only if “Show file names” is on; paragraph text is never included.', pdfBusy: 'Making the PDF…', pdfDone: 'PDF downloaded.', pdfErr: 'The PDF could not be made: {err}',
       pdfOrder: 'Sessions are numbered in the order Word lists them. Word does not always list them in time order, so read “first” and “latest” as approximate.',
       showText: 'Show paragraph text', hideText: 'Hide paragraph text',
-      fileN: 'File {n}', rejectNonDocx: '{name} is not a .docx file and was skipped.', parseErr: 'Could not read {name}: {err}', aFile: 'A file',
+      fileN: 'File {n}', rejectNonDocx: '{name} is not a .docx file and was skipped.', parseErr: 'Could not read {name}: {err}', parseErrAnon: 'Could not read one of the files: {err}', aFile: 'A file',
+      errNotZip: 'it is not a valid .docx file. It may be damaged, cut short, or another file type renamed to .docx.',
+      errOle: 'it looks like a password-protected Word file or an old .doc file. Open it in Word, remove the password or use Save As → Word Document (.docx), then add it again.',
+      errNoBody: 'the main document part (word/document.xml) is missing, so this is not a usable Word document.',
+      errBadXml: 'the document text inside the file is damaged and could not be read.',
+      errCorrupt: 'the file is damaged and could not be unpacked.',
+      errMethod: 'it uses a compression method this page cannot read. Re-save it from Word as .docx and try again.',
+      errTooBig: 'the document text is over 100 MB once unpacked, so it was not read.',
+      errBrowser: 'this browser cannot unpack .docx files. Please try a current version of Chrome, Edge, Firefox or Safari.',
       k1: '01 · What the file shows', mLittle: 'Little', mSome: 'Some', mRich: 'Detailed',
       L_short: 'Too short to judge', T_short: 'There are fewer than 300 words, and short texts rarely build up an editing history ({s} session{pl}{tm}). The details below are still shown.',
       L_rich: 'Detailed editing history', L_some: 'Some editing history', L_little: 'Little editing history', L_none: 'No editing history recorded',
@@ -322,7 +330,15 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       pdfBtn: 'PDF 报告（英文）', pdfTip: '把这份报告下载为 PDF（英文）。只有打开“显示文件名”时才会写入文件名；段落文字永远不会写进去。', pdfBusy: '正在生成 PDF…', pdfDone: 'PDF 已下载。', pdfErr: '无法生成 PDF：{err}',
       pdfOrder: '会话按 Word 列出的顺序编号。Word 列出的顺序不一定是时间顺序，所以“最早”和“最近”只是大致的。',
       showText: '显示段落文字', hideText: '隐藏段落文字',
-      fileN: '文件 {n}', rejectNonDocx: '{name} 不是 .docx 文件，已跳过。', parseErr: '无法读取 {name}：{err}', aFile: '有一个文件',
+      fileN: '文件 {n}', rejectNonDocx: '{name} 不是 .docx 文件，已跳过。', parseErr: '无法读取 {name}：{err}', parseErrAnon: '有一个文件无法读取：{err}', aFile: '有一个文件',
+      errNotZip: '它不是有效的 .docx 文件，可能已损坏、不完整，或是其他类型的文件改成了 .docx 扩展名。',
+      errOle: '它看起来是设有密码的 Word 文件或旧版 .doc 文件。请在 Word 中打开，取消密码或用“另存为 → Word 文档 (.docx)”保存，然后重新添加。',
+      errNoBody: '文件缺少主文档部分（word/document.xml），不是可用的 Word 文档。',
+      errBadXml: '文件中的正文数据已损坏，无法读取。',
+      errCorrupt: '文件已损坏，无法解压。',
+      errMethod: '它使用了本页面无法读取的压缩方式。请在 Word 中重新保存为 .docx 后再试。',
+      errTooBig: '正文解压后超过 100 MB，因此没有读取。',
+      errBrowser: '此浏览器无法解压 .docx 文件。请使用新版 Chrome、Edge、Firefox 或 Safari。',
       k1: '01 · 文件显示了什么', mLittle: '很少', mSome: '一般', mRich: '丰富',
       L_short: '文字太短，难以判断', T_short: '正文不到 300 词，短文本很少积累编辑记录（{s} 次编辑会话{tm}）。下面仍然列出了读到的细节。',
       L_rich: '编辑痕迹丰富', L_some: '有一些编辑痕迹', L_little: '编辑痕迹很少', L_none: '没有编辑记录',
@@ -423,9 +439,14 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
   $('btn-clear').addEventListener('click', () => { filesData = []; activeIdx = 0; selectedPara = -1; $('main-results').classList.add('hidden'); $('file-row').classList.add('hidden'); $('status-msg').textContent = ''; });
 
   // Minimal ZIP central-directory reader + DecompressionStream('deflate-raw')
+  // Errors carry a code (notzip / ole / nobody / badxml / corrupt / method / toobig) that handleFiles turns into EN/ZH text.
+  const MAX_ENTRY_BYTES = 100 * 1024 * 1024; // stop unpacking one XML part after 100 MB (no real document.xml is this big)
+  const docxErr = (code, detail) => Object.assign(new Error(detail || code), { code });
   async function unzipDocx(arrayBuffer) {
     const view = new DataView(arrayBuffer);
     const bytes = new Uint8Array(arrayBuffer);
+    // password-protected .docx files (and old .doc files) are OLE compound files, not ZIP archives
+    if (bytes.length >= 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) throw docxErr('ole');
     let eocdOffset = -1;
     const minSearch = Math.max(0, bytes.length - 65557);
     for (let i = bytes.length - 22; i >= minSearch; i--) {
@@ -434,7 +455,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
         break;
       }
     }
-    if (eocdOffset < 0) throw new Error('Not a valid ZIP archive');
+    if (eocdOffset < 0) throw docxErr('notzip', 'Not a valid ZIP archive');
     const entryCount = view.getUint16(eocdOffset + 10, true);
     const cdOffset = view.getUint32(eocdOffset + 16, true);
     const decoder = new TextDecoder('utf-8');
@@ -468,14 +489,27 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       }
       if (meta.method === 8) {
         if (typeof DecompressionStream === 'undefined') {
-          throw new Error('DecompressionStream not supported in this browser');
+          throw docxErr('browser', 'DecompressionStream not supported in this browser');
         }
-        const ds = new DecompressionStream('deflate-raw');
-        const stream = new Blob([slice]).stream().pipeThrough(ds);
-        const outBuf = await new Response(stream).arrayBuffer();
-        return decoder.decode(outBuf);
+        const reader = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        const chunks = []; let total = 0;
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.length;
+            if (total > MAX_ENTRY_BYTES) { reader.cancel().catch(() => {}); throw docxErr('toobig', entryName + ' is over ' + MAX_ENTRY_BYTES + ' bytes unpacked'); }
+            chunks.push(value);
+          }
+        } catch (e) {
+          if (e && e.code) throw e;
+          throw docxErr('corrupt', entryName + ': ' + ((e && e.message) || e)); // a damaged deflate stream rejects with a TypeError
+        }
+        const out = new Uint8Array(total); let o = 0;
+        for (const c of chunks) { out.set(c, o); o += c.length; }
+        return decoder.decode(out);
       }
-      throw new Error('Unsupported ZIP compression method: ' + meta.method);
+      throw docxErr('method', 'Unsupported ZIP compression method: ' + meta.method);
     }
 
     return { entries, readTextEntry };
@@ -536,11 +570,12 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       zip.readTextEntry('word/comments.xml')
     ]);
 
-    if (!docXml) throw new Error('Missing word/document.xml');
+    if (!docXml) throw docxErr('nobody', 'Missing word/document.xml');
     const coreDoc = parseXml(coreXml);
     const appDoc = parseXml(appXml);
     const setDoc = parseXml(settingsXml);
     const bodyDoc = parseXml(docXml);
+    if (!bodyDoc) throw docxErr('badxml', 'word/document.xml is not well-formed XML'); // before: a damaged body gave an empty report with no warning
     const comDoc = parseXml(commentsXml);
 
     const meta = {
@@ -882,13 +917,18 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
   }
 
 
+  // Readable reason for a file that could not be read (technical detail stays in the console)
+  function docxErrText(err) {
+    const k = { notzip: 'errNotZip', ole: 'errOle', nobody: 'errNoBody', badxml: 'errBadXml', corrupt: 'errCorrupt', method: 'errMethod', toobig: 'errTooBig', browser: 'errBrowser' }[err && err.code];
+    return t(k || 'errCorrupt');
+  }
   async function handleFiles(list) {
     if (!list || !list.length) return;
     const msgs = [];
     for (const f of list) {
       const nm = revealNames ? f.name : t('aFile');
       if (!/\.docx$/i.test(f.name)) { msgs.push(t('rejectNonDocx', { name: nm })); continue; }
-      try { filesData.push(await analyzeDocx(f)); } catch (err) { msgs.push(t('parseErr', { name: nm, err: err.message })); }
+      try { filesData.push(await analyzeDocx(f)); } catch (err) { console.warn('docx', err); msgs.push(t(revealNames ? 'parseErr' : 'parseErrAnon', { name: nm, err: docxErrText(err) })); }
     }
     $('status-msg').textContent = msgs.join(' ');
     if (filesData.length) { filesData = sortDrafts(filesData); activeIdx = filesData.length - 1; selectedPara = -1; renderAll(); }
