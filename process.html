@@ -149,7 +149,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       <h2 data-i18n="tlH">Editing sessions</h2>
       <p class="cap" id="tl-intro"></p>
       <div class="tl" id="timeline" role="img"></div>
-      <div class="tl-legend"><span data-i18n="tlFirst">First session</span><span data-i18n="tlLast">Latest session</span></div>
+      <div class="tl-legend"><span data-i18n="tlFirst">First session (approx.)</span><span data-i18n="tlLast">Latest session (approx.)</span></div>
       <p class="cap" id="tl-cap"></p>
       <h2 style="margin-top:26px" data-i18n="pmH">Paragraph map</h2>
       <p class="cap" data-i18n="pmCap">Each block is one paragraph (wider = more words), coloured by the session it was written in. Striped blocks were changed in more than one session. Click a block for details.</p>
@@ -239,7 +239,6 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       dropSub: 'Add several drafts of the same piece to see how it changed between them.',
       exportBtn: 'Export summary', clearBtn: 'Clear', revealNames: 'Show file names', hideNames: 'Hide file names',
       pdfBtn: 'PDF report', pdfTip: 'Download this report as a PDF (in English). File names appear only if “Show file names” is on; paragraph text is never included.', pdfBusy: 'Making the PDF…', pdfDone: 'PDF downloaded.', pdfErr: 'The PDF could not be made: {err}',
-      pdfOrder: 'Sessions are numbered in the order Word lists them. Word does not always list them in time order, so read “first” and “latest” as approximate.',
       showText: 'Show paragraph text', hideText: 'Hide paragraph text',
       fileN: 'File {n}', rejectNonDocx: '{name} is not a .docx file and was skipped.', parseErr: 'Could not read {name}: {err}', parseErrAnon: 'Could not read one of the files: {err}', aFile: 'A file',
       errNotZip: 'it is not a valid .docx file. It may be damaged, cut short, or another file type renamed to .docx.',
@@ -263,9 +262,10 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       fSessions: 'Editing sessions', fSessionsS: 'times saved with changes', fTime: 'Editing time', fTimeS: 'total minutes open in Word', fTimeNA: 'not recorded',
       fWords: 'Words', fWordsS: 'in the body text', fBulk: 'Within a single session', fBulkS: 'of words, in long paragraphs written in one session and not edited later',
       k2: '02 · How the text got into the file', tlH: 'Editing sessions',
-      tlIntro: 'Each time Word saves changes it starts a new “session” number. The bar shows the sessions in order; the wider a piece, the more of the text now in the file was written in that session.',
-      tlFirst: 'First session', tlLast: 'Latest session',
+      tlIntro: 'Each time Word saves changes it starts a new “session” number. The bar shows the sessions in the order Word lists them; the wider a piece, the more of the text now in the file was written in that session. Word does not always list sessions in time order, so “first” and “latest” are approximate.',
+      tlFirst: 'First session (approx.)', tlLast: 'Latest session (approx.)',
       tlCap: '{a} of {s} sessions left text that is still in the file. The largest single session holds {p}% of the words.',
+      tlCapEmpty: 'A session with no text left is common: its text may have been deleted or rewritten later, and Word can also start a new session number without any edit, for example when a file is saved as RTF or sent by email from Word.',
       tlCapNone: 'No session numbers were found in this file.',
       tlCapNoWords: '{s} session numbers were found, but no paragraph can be traced to a particular session. Another program may have rewritten the file.',
       pmH: 'Paragraph map', pmCap: 'Each block is one paragraph (wider = more words), coloured by the session it was written in. Striped blocks were changed in more than one session. Click a block for details.',
@@ -328,7 +328,6 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       dropSub: '放入同一篇作业的几份草稿，可以看到它们之间是怎么改的。',
       exportBtn: '导出摘要', clearBtn: '清空', revealNames: '显示文件名', hideNames: '隐藏文件名',
       pdfBtn: 'PDF 报告（英文）', pdfTip: '把这份报告下载为 PDF（英文）。只有打开“显示文件名”时才会写入文件名；段落文字永远不会写进去。', pdfBusy: '正在生成 PDF…', pdfDone: 'PDF 已下载。', pdfErr: '无法生成 PDF：{err}',
-      pdfOrder: '会话按 Word 列出的顺序编号。Word 列出的顺序不一定是时间顺序，所以“最早”和“最近”只是大致的。',
       showText: '显示段落文字', hideText: '隐藏段落文字',
       fileN: '文件 {n}', rejectNonDocx: '{name} 不是 .docx 文件，已跳过。', parseErr: '无法读取 {name}：{err}', parseErrAnon: '有一个文件无法读取：{err}', aFile: '有一个文件',
       errNotZip: '它不是有效的 .docx 文件，可能已损坏、不完整，或是其他类型的文件改成了 .docx 扩展名。',
@@ -352,9 +351,10 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       fSessions: '编辑会话', fSessionsS: '次带修改的保存', fTime: '编辑时长', fTimeS: '在 Word 里打开编辑的总分钟数', fTimeNA: '没有记录',
       fWords: '字数', fWordsS: '正文英文词数', fBulk: '在单次会话中写成', fBulkS: '的词所在的长段落是在一次会话里写成、之后没有再改的',
       k2: '02 · 文字是怎么进入文件的', tlH: '编辑会话',
-      tlIntro: 'Word 每次保存修改时都会开始一个新的“会话编号”。下面的条按先后顺序排列这些会话；某一段越宽，说明现在文件里有越多的文字是在那一次写进去的。',
-      tlFirst: '第一次', tlLast: '最近一次',
+      tlIntro: 'Word 每次保存修改时都会开始一个新的“会话编号”。下面的条按 Word 列出的顺序排列这些会话；某一段越宽，说明现在文件里有越多的文字是在那一次写进去的。Word 列出的顺序不一定是时间顺序，所以“第一次”和“最近一次”只是大致的。',
+      tlFirst: '第一次（大致）', tlLast: '最近一次（大致）',
       tlCap: '{s} 次会话里有 {a} 次留下了至今还在文件里的文字。字数最多的一次占全部词数的 {p}%。',
+      tlCapEmpty: '没有留下文字的会话很常见：那次写的文字可能后来被删掉或改写了；而且 Word 即使没有任何修改，也可能开始一个新的会话编号，例如把文件另存为 RTF，或从 Word 里用电子邮件发送时。',
       tlCapNone: '这个文件里没有找到会话编号。',
       tlCapNoWords: '找到了 {s} 个会话编号，但没有任何段落能对应到具体某一次会话。文件可能被其他软件改写过。',
       pmH: '段落地图', pmCap: '每个色块是一个段落（越宽字越多），颜色表示它是在哪一次会话里写的。带斜纹的段落在不止一次会话里被改过。点击色块看详情。',
@@ -1006,7 +1006,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       });
       const active = S.filter(s => s.words > 0).length, maxW = Math.max(...S.map(s => s.words));
       tl.setAttribute('aria-label', t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }));
-      $('tl-cap').textContent = t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) });
+      $('tl-cap').textContent = t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }) + (active < S.length ? (lang === 'zh' ? '' : ' ') + t('tlCapEmpty') : '');
     }
     const pm = $('pmap'); pm.textContent = '';
     const idx = sessIndex(doc), maxP = Math.max(1, ...doc.paragraphs.map(p => p.words));
@@ -1149,10 +1149,14 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     $('dsum').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
   }
 
+  // A template given as a full path (e.g. C:\Users\<name>\...\Normal.dotm) can show a user name: hide it with the names.
+  function templateText(v) { return v && !revealNames && /[\\/]/.test(v) ? t('hidden') : v; }
+
   function renderTech(doc) {
     const M = doc.meta, hide = v => (revealNames ? (v || t('none')) : (v ? t('hidden') : t('none')));
+    const tmpl = templateText(M.template);
     const rows = [[t('kCreated'), M.created], [t('kModified'), M.modified], [t('kCreator'), hide(M.creator)], [t('kLastBy'), hide(M.lastModifiedBy)], [t('kRevision'), M.revision], [t('kTime'), M.totalTime],
-      [t('kApp'), M.application], [t('kAppVer'), M.appVersion], [t('kTemplate'), M.template], [t('kPages'), M.pages], [t('kWordsApp'), M.wordsApp], [t('kRoot'), doc.rsidRoot],
+      [t('kApp'), M.application], [t('kAppVer'), M.appVersion], [t('kTemplate'), tmpl], [t('kPages'), M.pages], [t('kWordsApp'), M.wordsApp], [t('kRoot'), doc.rsidRoot],
       [t('kSess'), doc.allSessions.map((s, i) => `${i + 1}:${s.id} (${s.words})`).join('  ')]];
     $('kv').innerHTML = rows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v || t('none'))}</div>`).join('');
     const items = doc.trackedChanges.map(c => ({ k: c.kind === 'ins' ? t('insLabel') : t('delLabel'), d: c.date, a: c.author })).concat(doc.comments.map(c => ({ k: t('comLabel'), d: c.date, a: c.author })));
@@ -1240,9 +1244,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       S.forEach((s, i) => { if (!s.words) return; const w = bw * s.words / total; pdf.setFillColor(...rgb(COLORS[i % COLORS.length])); pdf.rect(x, y, Math.max(w, 0.6), 16, 'F'); x += w; });
       y += 28; setF('normal', 7.5, C.mute); pdf.text(clean(t('tlFirst')), MX, y - 2); pdf.text(clean(t('tlLast')), W - MX, y - 2, { align: 'right' }); y += 10;
       const active = S.filter(s => s.words > 0).length, maxW = Math.max(...S.map(s => s.words));
-      para(t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }));
+      para(t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }) + (active < S.length ? (lang === 'zh' ? '' : ' ') + t('tlCapEmpty') : ''));
     }
-    para(t('pdfOrder'), 8, C.mute, 'italic');
 
     // 03 observations
     head(t('k3') + ' · ' + t('fH'));
@@ -1304,7 +1307,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     head(t('k5'));
     const M = doc.meta, hide = v => (revealNames ? (v || t('none')) : (v ? '[hidden]' : t('none')));
     kv([[t('kCreated'), M.created || t('none')], [t('kModified'), M.modified || t('none')], [t('kCreator'), hide(M.creator)], [t('kLastBy'), hide(M.lastModifiedBy)], [t('kRevision'), M.revision || t('none')], [t('kTime'), M.totalTime || t('none')],
-      [t('kApp'), [M.application, M.appVersion].filter(Boolean).join(' ') || t('none')], [t('kTemplate'), M.template || t('none')], [t('kWordsApp'), M.wordsApp || t('none')], [t('kRoot'), doc.rsidRoot || t('none')], ['Session ids found', num(S.length)]]);
+      [t('kApp'), [M.application, M.appVersion].filter(Boolean).join(' ') || t('none')], [t('kTemplate'), templateText(M.template) || t('none')], [t('kWordsApp'), M.wordsApp || t('none')], [t('kRoot'), doc.rsidRoot || t('none')], ['Session ids found', num(S.length)]]);
 
     const pages = pdf.getNumberOfPages();
     for (let i = 1; i <= pages; i++) {

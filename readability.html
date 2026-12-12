@@ -28,7 +28,9 @@ textarea{min-height:240px;resize:vertical}
 .hist{width:100%;height:auto;display:block}
 .hist text{font:500 11px var(--mono);fill:var(--fg-2)}
 .hist .bar{fill:var(--accent)}
-.hist .bar.over{fill:var(--warn)}
+.hist .bar.over{fill:url(#rdHatch);stroke:var(--warn);stroke-width:1}
+.hist .hb{fill:var(--warn)}
+.hist .hl{stroke:var(--card);stroke-width:2.4;opacity:.6}
 .hist .ax{stroke:var(--line-2)}
 .long-list{margin:0;padding-left:20px}
 .long-list li{margin:0 0 10px;line-height:1.55}
@@ -39,7 +41,7 @@ textarea{min-height:240px;resize:vertical}
 .rl-vlong{background:color-mix(in srgb,var(--bad) 20%,transparent);text-decoration:underline double var(--bad) 2px;text-underline-offset:4px;border-radius:3px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin:0 0 10px}
 .legend span span{padding:1px 6px}
-@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar,.hist .bar.over{fill:CanvasText}}
+@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar{fill:CanvasText}.hist .bar.over{fill:url(#rdHatch);stroke:CanvasText;stroke-width:1.5}.hist .hb{fill:Canvas}.hist .hl{stroke:CanvasText;opacity:1}}
 @media print{#input-panel,.no-print{display:none!important}.doc{max-height:none;overflow:visible}}
 </style>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
@@ -58,7 +60,7 @@ textarea{min-height:240px;resize:vertical}
     <p class="eyebrow"><span class="en-i">ALETHEIA Tools · Readability Profile</span><span class="zh-i">ALETHEIA 工具 · 易读性概况</span></p>
     <h1><span class="en-i">See how long your sentences are.</span><span class="zh-i">看看你的句子有多长。</span></h1>
     <p class="lede"><span class="en-i">Paste a draft to see a sentence-length profile, the longest sentences, and two classic readability scores for English. Use it to find sentences a reader may need to read twice. It is a writing aid, not a judgement about the writer.</span><span class="zh-i">粘贴一份草稿，查看句子长度概况、最长的句子，以及两个经典的英文易读性分数。可以用它找出读者可能要读两遍的句子。这是写作辅助工具，不是对作者的评判。</span></p>
-    <div class="chips"><span class="hchip"><i></i><span class="en-i">Runs in your browser</span><span class="zh-i">在浏览器里运行</span></span><span class="hchip"><i></i><span class="en-i">No network requests</span><span class="zh-i">不发送任何网络请求</span></span></div>
+    <div class="chips"><span class="hchip"><i></i><span class="en-i">Runs in your browser</span><span class="zh-i">在浏览器里运行</span></span><span class="hchip"><i></i><span class="en-i">Your text is not sent anywhere</span><span class="zh-i">你的文本不会被发送到任何地方</span></span></div>
   </section>
 
   <section id="input-panel" class="panel">
@@ -87,7 +89,7 @@ textarea{min-height:240px;resize:vertical}
           <p data-i18n="dropSub">or click to choose one. The file is read in your browser.</p>
           <input type="file" id="file-input" accept=".txt,.docx,text/plain" class="hidden">
         </div>
-        <div class="notice" style="margin-top:16px" data-i18n="aboutBox">This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser: this page makes no network requests.</div>
+        <div class="notice" style="margin-top:16px" data-i18n="aboutBox">This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser and is not sent anywhere. Adding a .docx file only loads a file reader from this site; the file itself is not uploaded.</div>
       </div>
     </div>
   </section>
@@ -141,7 +143,7 @@ textarea{min-height:240px;resize:vertical}
       fileTitle: 'Or add a file',
       dropTitle: 'Drop a .txt or .docx file here',
       dropSub: 'or click to choose one. The file is read in your browser.',
-      aboutBox: 'This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser: this page makes no network requests.',
+      aboutBox: 'This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser and is not sent anywhere. Adding a .docx file only loads a file reader from this site; the file itself is not uploaded.',
       emptyMsg: 'Paste some text or add a file first.',
       noSentences: 'No sentences found in this text.',
       fileType: 'Only .txt and .docx files are supported.',
@@ -213,7 +215,7 @@ textarea{min-height:240px;resize:vertical}
       fileTitle: '或者添加文件',
       dropTitle: '把 .txt 或 .docx 文件拖到这里',
       dropSub: '或点击选择文件。文件只在你的浏览器里读取。',
-      aboutBox: '这是写作辅助工具。它不检测 AI 写作，也不计入 ALETHEIA 的分数。易读性公式只统计句子长度和（估算的）音节数，无法判断文字是否清楚、准确，或是否适合读者。你的文本留在浏览器里：这个页面不发送任何网络请求。',
+      aboutBox: '这是写作辅助工具。它不检测 AI 写作，也不计入 ALETHEIA 的分数。易读性公式只统计句子长度和（估算的）音节数，无法判断文字是否清楚、准确，或是否适合读者。你的文本留在浏览器里，不会被发送到任何地方。添加 .docx 文件时，页面只会从本站加载一个文件读取程序，文件本身不会被上传。',
       emptyMsg: '请先粘贴文本或添加文件。',
       noSentences: '这段文本里没有找到句子。',
       fileType: '只支持 .txt 和 .docx 文件。',
@@ -321,14 +323,13 @@ textarea{min-height:240px;resize:vertical}
     svg.setAttribute('aria-label', t('histAria', { u, list: p.hist.map(h => label(h) + ': ' + h.count).join(', ') }));
     const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
     const defs = document.createElementNS(NS, 'defs');
-    defs.innerHTML = '<pattern id="rdHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--warn)"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--card)" stroke-width="2.4" opacity=".6"/></pattern>';
+    defs.innerHTML = '<pattern id="rdHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hb" width="6" height="6"/><line class="hl" x1="0" y1="0" x2="0" y2="6"/></pattern>';
     svg.appendChild(defs);
     mk('line', { x1: L, y1: H - Bm, x2: W - R, y2: H - Bm, class: 'ax' });
     p.hist.forEach((h, i) => {
       const bh = Math.round((H - Bm - T) * h.count / max), x = L + i * bw + 4, y = H - Bm - bh;
       const over = h.to == null ? h.from > p.limit : h.to > p.limit;
       const r = mk('rect', { x, y, width: Math.max(2, bw - 8), height: Math.max(h.count ? 2 : 0, bh), rx: 3, class: 'bar' + (over ? ' over' : '') });
-      if (over) r.style.fill = 'url(#rdHatch)';
       mk('text', { x: x + (bw - 8) / 2, y: y - 4, 'text-anchor': 'middle' }, String(h.count));
       mk('text', { x: x + (bw - 8) / 2, y: H - Bm + 15, 'text-anchor': 'middle' }, label(h));
     });

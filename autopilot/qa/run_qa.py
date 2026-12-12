@@ -306,6 +306,44 @@ with sync_playwright() as p:
                   f"{len(pt)} chars, missing={[x for x in need if x not in ptn]}, leak={leak}, ext={len(reqs)}, label={lbl}")
         except Exception as e: check(f"writing process PDF {lang} x{len(files)}", False, str(e)[:160])
 
+    # 3a. writing process wording (added 2026-12-12): session order is approximate (IJDC 2023), empty sessions explained,
+    # and a Word template given as a full path (may contain a user name) is hidden while file names are hidden (page + PDF)
+    import zipfile
+    def with_template(src, dst, tmpl):
+        with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                data = zi.read(it.filename)
+                if it.filename == "docProps/app.xml": data = data.replace(b"</Properties>", f"<Template>{tmpl}</Template></Properties>".encode())
+                zo.writestr(it, data)
+        return dst
+    want = {"en": ["in the order Word lists them", "approximate", "First session (approx.)", "saved as RTF or sent by email"],
+            "zh": ["按 Word 列出的顺序", "只是大致的", "第一次（大致）", "另存为 RTF"]}
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "process.html"); pg.wait_for_timeout(300)
+            pg.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")); pg.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg.wait_for_timeout(300)
+            tl = pg.inner_text("#p-timeline"); miss = [x for x in want[lang] if x not in tl]
+            check(f"writing process {lang} session order approximate + empty sessions explained", not miss, f"missing={miss}")
+        except Exception as e: check(f"writing process {lang} session wording", False, str(e)[:160])
+    try:
+        PATH_T = "C:\\Users\\Synthetic Tester\\AppData\\Roaming\\Microsoft\\Templates\\Normal.dotm"
+        fpath = with_template(os.path.join(HERE, "fx", "rich.docx"), os.path.join(A.out, "template_path.docx"), PATH_T)
+        fplain = with_template(os.path.join(HERE, "fx", "rich.docx"), os.path.join(A.out, "template_plain.docx"), "Normal.dotm")
+        pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(300)
+        pg.set_input_files("#file-input", fpath); pg.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg.wait_for_timeout(300)
+        kv_hidden = pg.text_content("#kv") or ""
+        with pg.expect_download(timeout=60000) as d: pg.click("#btn-dl-pdf")
+        pp = os.path.join(A.out, "process_template_hidden.pdf"); d.value.save_as(pp)
+        from pypdf import PdfReader
+        pt = re.sub(r"\s+", " ", " ".join((x.extract_text() or "") for x in PdfReader(pp).pages))
+        pg.click("#btn-reveal"); pg.wait_for_timeout(300); kv_shown = pg.text_content("#kv") or ""
+        pg2 = page(); pg2.goto(B + "process.html"); pg2.wait_for_timeout(300)
+        pg2.set_input_files("#file-input", fplain); pg2.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg2.wait_for_timeout(300)
+        kv_plain = pg2.text_content("#kv") or ""
+        ok = "Synthetic Tester" not in kv_hidden and "Template[hidden" in kv_hidden and "Synthetic Tester" not in pt and "Template [hidden" in pt and "Synthetic Tester" in kv_shown and "Normal.dotm" in kv_plain
+        check("writing process template path hidden with names (page + PDF)", ok, f"hidden={'Synthetic Tester' not in kv_hidden}, pdf={'Synthetic Tester' not in pt}, shown={'Synthetic Tester' in kv_shown}, plain={'Normal.dotm' in kv_plain}")
+    except Exception as e: check("writing process template path hidden with names (page + PDF)", False, str(e)[:160])
+
     # 3b. reference check: retraction / concern notices from already-fetched records (mocked Crossref + OpenAlex), EN and ZH
     for lang in ["en", "zh"]:
         try:
@@ -390,6 +428,20 @@ with sync_playwright() as p:
     m = page(w=390); m.goto(B + "readability.html"); m.wait_for_timeout(300); m.fill("#rd-text", ESSAY); m.click("#btn-run"); m.wait_for_timeout(500)
     m.screenshot(path=os.path.join(A.out, "readability_mobile.png"), full_page=True)
     check("readability mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+    # 2026-12-12: hatch set through a class (no inline fill), so forced-colors can restyle it; honest privacy chip wording
+    try:
+        HJS = """() => { const g = e => e ? getComputedStyle(e) : {}; const o = document.querySelector('#rd-hist rect.bar.over'), n = document.querySelector('#rd-hist rect.bar:not(.over)');
+            return { inl: o ? o.getAttribute('style') : 'none', of: g(o).fill, os: g(o).stroke, nf: g(n).fill, hb: g(document.querySelector('#rdHatch .hb')).fill, hl: g(document.querySelector('#rdHatch .hl')).stroke,
+                     chip: [...document.querySelectorAll('.hchip')].map(c => c.innerText).join(' | ') }; }"""
+        res = {}
+        for fc, lang in [("none", "en"), ("active", "zh")]:
+            h = page(lang); h.emulate_media(forced_colors=fc); h.goto(B + "readability.html"); h.wait_for_timeout(300)
+            h.fill("#rd-text", ESSAY); h.click("#btn-run"); h.wait_for_timeout(400); res[fc] = h.evaluate(HJS)
+        a, f = res["none"], res["active"]
+        ok = (a["inl"] is None and "rdHatch" in a["of"] and a["nf"] != a["hb"] and "Your text is not sent anywhere" in a["chip"] and "network" not in a["chip"]
+              and "rdHatch" in f["of"] and f["hb"] != f["hl"] and f["nf"] == f["hl"] and "不会被发送到任何地方" in f["chip"] and "网络请求" not in f["chip"])
+        check("readability hatch by class survives forced colours; privacy chip EN/ZH", ok, f"normal={a}, forced={f}")
+    except Exception as e: check("readability hatch by class survives forced colours; privacy chip EN/ZH", False, str(e)[:160])
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
 
