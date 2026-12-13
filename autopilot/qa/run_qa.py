@@ -230,7 +230,7 @@ with sync_playwright() as p:
                   counted: li.filter(x => x.querySelector('.snum')).length, quotes: li.map(x => x.querySelector('q').textContent) }; }""")
             okp = ph and ph["n"] >= 2 and ph["counted"] >= 1 and str(ph["n"]) in ph["sum"] and all(re.sub(r"\s+", " ", q) in re.sub(r"\s+", " ", SIMDOC) for q in ph["quotes"])
             if lang == "en": okp = okp and "Phrases searched online" in ph["sum"] and "Wikipedia" in ph["txt"] and "OpenAlex" in ph["txt"] and "Web" in ph["txt"] and "Counted in" in ph["txt"]
-            else: okp = okp and "在线搜索的短语" in ph["sum"] and "计入来源" in ph["txt"] and "网页" in ph["txt"] and "Searched on" not in ph["txt"]
+            else: okp = okp and "在线搜索的短语" in ph["sum"] and "计入来源" in ph["txt"] and "网络搜索" in ph["txt"] and "Searched on" not in ph["txt"]
             check(f"similarity {lang} phrases searched list", bool(okp), f"{ph and ph['n']} phrases, {ph and ph['counted']} counted, {ph and ph['sum'][:40]!r}")
             if lang == "en":
                 pg.uncheck("#sfQuote") if pg.is_checked("#sfQuote") else pg.check("#sfQuote"); pg.wait_for_timeout(300)

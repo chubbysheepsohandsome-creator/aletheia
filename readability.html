@@ -148,6 +148,7 @@ textarea{min-height:240px;resize:vertical}
       noSentences: 'No sentences found in this text.',
       fileType: 'Only .txt and .docx files are supported.',
       fileErr: 'Could not read this file: {e}',
+      fileLoad: 'The .docx reader could not be loaded. Check your connection and try again, or paste the text.',
       fileDamaged: 'Could not read this file: it is not a valid .docx file, or it is damaged. Try opening it in Word and saving it again, or paste the text.',
       fileOle: 'This looks like a password-protected or old-format Word file. Remove the password or save it as .docx in Word, then try again.',
       fileEmpty: 'No text was found in this file.',
@@ -220,6 +221,7 @@ textarea{min-height:240px;resize:vertical}
       noSentences: '这段文本里没有找到句子。',
       fileType: '只支持 .txt 和 .docx 文件。',
       fileErr: '无法读取这个文件：{e}',
+      fileLoad: '无法加载 .docx 读取程序。请检查网络连接后重试，或直接粘贴文字。',
       fileDamaged: '无法读取这个文件：它不是有效的 .docx 文件，或已经损坏。请在 Word 中打开并重新保存，或直接粘贴文字。',
       fileOle: '这看起来是设有密码的 Word 文件或旧格式的 Word 文件。请在 Word 中取消密码或另存为 .docx，然后重试。',
       fileEmpty: '这个文件中没有找到文字。',
@@ -424,7 +426,7 @@ textarea{min-height:240px;resize:vertical}
       $('rd-text').value = txt;
       updateUnit(); setStatus(txt.trim() ? t('fileLoaded') : t('fileEmpty'));
     } catch (e) {
-      setStatus(e && e.badType ? t('fileType') : e && e.ole ? t('fileOle') : e && e.damaged ? t('fileDamaged') : t('fileErr', { e: (e && e.message) || String(e) }));
+      setStatus(e && e.badType ? t('fileType') : e && e.ole ? t('fileOle') : e && e.damaged ? t('fileDamaged') : e && e.loadFail ? t('fileLoad') : t('fileErr', { e: (e && e.message) || String(e) }));
     }
   }
 
