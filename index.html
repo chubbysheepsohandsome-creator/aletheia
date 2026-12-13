@@ -232,8 +232,15 @@ textarea#input::placeholder{color:var(--fg-3)}
 .doc .blk-eq{font-family:var(--mono);font-size:12.5px;opacity:.75;margin:2px 0}.doc .blk-x em{font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-3);margin-right:8px}
 .doc .blk-h{font:600 14px var(--sans);letter-spacing:.04em;color:var(--fg-2)}
 .s{padding:1px 0;cursor:pointer;transition:background-color .16s var(--ease);box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.s.segai{box-shadow:inset 0 -2px 0 #1c8ca0}
-.s.segai.seglead{box-shadow:inset 0 -2px 0 #d9962b}
+.s.segai{border-bottom:2px solid #1c8ca0}
+.s.segai.seglead{border-bottom:2px dashed #d9962b}
+/* 2026-12-10 (WCAG 1.4.1): a shape marker per highlighted sentence, so the levels do not differ by colour alone. Display only. */
+.s.strong::before,.s.moderate::before,.showhuman .s.human::before,.lgmk{font:600 .6em/1 var(--sans);vertical-align:.3em;margin-right:.3em;opacity:.6;font-style:normal}
+.s.strong::before{content:"▲";content:"▲"/""}.s.moderate::before{content:"△";content:"△"/""}.showhuman .s.human::before{content:"○";content:"○"/""}
+.legend .lgmk{font-size:10px;margin:0 -2px 0 -3px;vertical-align:1px}.legend em{font-style:normal}.legend span[hidden]{display:none}
+.lgline{display:inline-block;width:18px;height:0;border-bottom:2px solid #1c8ca0}.lgline.lead{border-bottom-style:dashed;border-bottom-color:#d9962b}
+#doc .sr-only{user-select:none;-webkit-user-select:none}.s .srh{display:none}.showhuman .s .srh{display:block}
+@media (forced-colors:active){.s.segai,.s.segai.seglead,.lgline{border-bottom-color:CanvasText}.s.strong::before,.s.moderate::before,.showhuman .s.human::before{opacity:1}.sw{border:1px solid CanvasText}.s mark.aw{forced-color-adjust:none;background:Mark;color:MarkText}}
 .covbox{display:flex;gap:18px;align-items:center;border:1px solid var(--line,#ddd);border-radius:10px;padding:14px 18px;margin:6px 0 18px}
 .covpct{font:600 40px/1 var(--serif);min-width:96px}
 .s.strong{background:var(--hl-strong)} .s.moderate{background:var(--hl-moderate)} .showhuman .s.human{background:var(--hl-human)}
@@ -484,6 +491,9 @@ footer{border-top:1px solid var(--line)}
 .srcs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .srcs li{display:grid;grid-template-columns:30px minmax(0,1fr) 56px auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .srcs li.none{display:block;color:var(--fg-3)}
+.phr{margin:10px 0 0;padding-left:26px;display:grid;gap:8px;font:400 13px/1.5 var(--sans);color:var(--fg-2);max-width:760px}
+.phr li{overflow-wrap:anywhere}.phr q{color:var(--fg)}.phr small{display:block;color:var(--fg-3);font-size:12px}
+.phr .snum{display:inline-grid;width:22px;height:18px;font-size:11px;margin-left:3px;vertical-align:middle}
 .srcs .sx{font-size:12px;color:var(--fg-3)}.srcs .sx:hover,.srcs .sx:focus-visible{color:var(--accent)}
 .srcx{margin:10px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}.srcx ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.srcx li{display:flex;gap:10px;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--fg-3)}.srcx li>span{min-width:0;overflow-wrap:anywhere;text-decoration:line-through}.srcx li .linkbtn{flex:none;font-size:12px}
 .snum{width:26px;height:22px;border-radius:6px;color:#fff;display:grid;place-items:center;font:600 12px var(--mono)}
@@ -535,7 +545,7 @@ table.evt td,table.sig td{vertical-align:top}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.10</small></a>
+    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.11</small></a>
     <nav class="links">
       <a href="#detect" data-p="detect">Detect</a><a href="#tools" data-p="tools">Tools</a><a href="#technology" data-p="technology">Technology</a><a href="#research" data-p="research">Research</a><a href="#changelog" data-p="changelog">Changelog</a><a href="#history" data-p="history">History</a>
     </nav>
@@ -704,7 +714,7 @@ table.evt td,table.sig td{vertical-align:top}
 <!-- ================= DETECT ================= -->
 <main class="page" id="p-detect">
   <div class="wrap">
-    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.10 free beta</p><h1>Analyze a document.</h1>
+    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.11 free beta</p><h1>Analyze a document.</h1>
       <p>Paste text or upload a file. Analysis runs entirely in your browser, so your document never leaves your device (Similarity mode can send short phrases to web search, Wikipedia and OpenAlex if you allow it). English prose only; at least 80 words (150 for an AI percentage), 300+ recommended.</p></div>
     <div class="modelbar" id="modelBar"><span class="mb-l">Model</span>
       <div class="mb-seg" role="radiogroup" aria-label="Model version">
@@ -772,7 +782,7 @@ table.evt td,table.sig td{vertical-align:top}
         <aside class="panel summary sec" id="summary"></aside>
         <div>
           <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p>
-            <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
+            <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i><b class="lgmk" aria-hidden="true">▲</b>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i><b class="lgmk" aria-hidden="true">△</b>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i><b class="lgmk" aria-hidden="true">○</b>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><span id="lgSeg" hidden><i class="lgline" aria-hidden="true"></i><em class="en-i">AI-like segment (solid underline)</em><em class="zh-i">AI 式片段（实线下划线）</em></span><span id="lgLead" hidden><i class="lgline lead" aria-hidden="true"></i><em class="en-i">Screening lead (dashed underline)</em><em class="zh-i">筛查线索（虚线下划线）</em></span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
             <div class="doc" id="doc"></div><div class="detail" id="detail"></div></div>
           <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2>Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p>
             <div class="pbars" id="pbars"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
@@ -1221,7 +1231,17 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="en-v">
   <div class="page-head"><p class="eyebrow">Changelog</p><h1>Every update since V1.0.</h1><p>Newest first. Each entry says what changed, why, and what it means for your results. Numbers come from test texts the model never saw, unless stated; small samples are marked.</p></div>
   <div class="content changelog">
-  <h2>V1.9 (11 November – 6 December 2026)</h2>
+  <h2>V1.9 (11 November – 13 December 2026)</h2>
+  <div class="cl"><h3>V1.9.11 <span>13 Dec 2026 · Phrases searched, DOI title check, clearer highlights, file messages</span></h3><ul>
+    <li><b>Similarity: see which phrases were searched.</b> In Similarity mode on the Detect page, a collapsible list under the highlighted document shows every phrase that was sent online, in your own wording, where it was sent (Wikipedia, OpenAlex or web search) and which sources it counted for. These are the only parts of your text that left the browser. The PDF gets the same list as a last page. Matching and percentages are unchanged.</li>
+    <li><b>Reference Check: DOI points to a different title.</b> When a DOI opens a record whose title is quite different from the reference, the result now says so with its own badge and a short note: it may be a typo in the DOI, a DOI copied from another reference, or a reference that does not exist as written. It is a reason to check, not proof. A retraction notice on that record is shown in a softer box, because it may not be about the work that was meant. The CSV and HTML report include it, and the “Differs” details are now in Chinese too.</li>
+    <li><b>Highlights no longer rely on colour alone.</b> On the Detect page, highlighted sentences carry a shape marker (▲ strong, △ moderate, ○ human-like) that also appears in the legend, and screen readers hear a short label for each. Screening leads now use a dashed underline, AI-like segments a solid one. This also works in Windows high-contrast mode.</li>
+    <li><b>Clearer messages for damaged Word files.</b> Writing Process, the Detect page upload and Readability Profile now explain in plain words (English or Chinese) when a .docx is damaged, incomplete, empty, password-protected or an old Word format. Writing Process no longer shows a report for a file whose document text is damaged, and stops safely on oversized files.</li>
+    <li><b>Writing Process wording.</b> The page now says that Word's session order is approximate, explains why some sessions have no text left, and hides a Word template given as a full folder path unless “Show file names” is on.</li>
+    <li><b>Readability Profile.</b> The privacy note now reads “Your text is not sent anywhere” (adding a .docx only loads a file reader from this site), and over-limit bars stay hatched in Windows high-contrast mode.</li>
+    <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
+    <li><b>Limits.</b> The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. The DOI title check can be wrong when a database record is incomplete; open the DOI and compare. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.10 <span>6 Dec 2026 · Readability Profile, retraction notices, PDF for Writing Process, accessibility</span></h3><ul>
     <li><b>New tool: Readability Profile.</b> Paste text or add a .txt or .docx file to see sentence lengths, a chart of them, the longest sentences and which sentences are over a limit you can change (25 words for English by default, 50 characters for Chinese). For English it also estimates Flesch Reading Ease and Flesch-Kincaid grade. It is a writing aid: it does not detect AI writing, is not part of the ALETHEIA score, and sends nothing over the network.</li>
     <li><b>Reference Check flags retraction notices.</b> If the Crossref or OpenAlex record of a reference lists a retraction, withdrawal or expression of concern, the result shows a badge and a short note, and the CSV and HTML report include it. This uses the records the page already fetches, so no extra requests are made. No notice does not prove a paper was never retracted; coverage is incomplete.</li>
@@ -1413,7 +1433,17 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="zh-v" lang="zh-CN">
   <div class="page-head"><p class="eyebrow">更新日志</p><h1>V1.0 以来的每一次更新。</h1><p>最新的在最上面。每一条都写明改了什么、为什么改，以及对你的结果意味着什么。除非另有说明，数字都来自模型从未见过的测试文本；样本很小的会标出来。</p></div>
   <div class="content changelog">
-  <h2>V1.9（2026 年 11 月 11 日 – 12 月 6 日）</h2>
+  <h2>V1.9（2026 年 11 月 11 日 – 12 月 13 日）</h2>
+  <div class="cl"><h3>V1.9.11 <span>2026 年 12 月 13 日 · 已搜索短语、DOI 标题核对、更清楚的高亮、文件提示</span></h3><ul>
+    <li><b>相似度：可以看到搜索了哪些短语。</b>在检测页的相似度模式中，高亮文档下方有一个可展开的列表，列出每个发送到网上的短语（保留你原来的写法）、它被发送到哪里（Wikipedia、OpenAlex 或网络搜索），以及它计入了哪些来源。离开浏览器的只有这些部分。PDF 的最后一页也附上同样的列表。匹配方式和百分比都没有变化。</li>
+    <li><b>参考文献核查：DOI 指向其他标题。</b>如果某个 DOI 打开的记录标题和参考文献差别很大，结果现在会用单独的标记和简短说明指出来：可能是 DOI 打错了、从别的参考文献复制了 DOI，或者这条参考文献按所写的内容并不存在。这只是需要核对的理由，不是证据。该记录上的撤稿声明会放在一个样式较淡的框里，因为它可能并不是关于作者想引用的那篇文献。CSV 和 HTML 报告也会写明；“差异项”的细节现在也有中文了。</li>
+    <li><b>高亮不再只靠颜色区分。</b>在检测页上，高亮的句子前面有形状标记（▲ 强、△ 中等、○ 像人写），图例里也有同样的标记；读屏软件会为每一句读出简短的说明。筛查线索现在用虚线下划线，AI 式片段用实线下划线。在 Windows 高对比度模式下也能看清。</li>
+    <li><b>Word 文件损坏时的提示更清楚。</b>写作过程、检测页上传和易读性概况现在会用简单的中文或英文说明 .docx 文件是否损坏、不完整、为空、设了密码，或是旧版 Word 格式。如果文件的正文部分已损坏，写作过程不再生成报告；遇到过大的文件也会安全地停止。</li>
+    <li><b>写作过程的措辞。</b>页面现在说明 Word 记录的会话顺序只是大致的，解释为什么有些会话没有留下文字；如果 Word 模板是以完整文件夹路径给出的，只有打开“显示文件名”时才会显示。</li>
+    <li><b>易读性概况。</b>隐私说明改为“你的文本不会被发送到任何地方”（添加 .docx 时只会从本站加载一个文件读取程序）；在 Windows 高对比度模式下，超过上限的柱子仍保留斜线填充。</li>
+    <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
+    <li><b>局限。</b>PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。数据库记录不完整时，DOI 标题核对也可能出错；请打开 DOI 链接对比。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.10 <span>2026 年 12 月 6 日 · 易读性概况、撤稿声明、写作过程 PDF、无障碍改进</span></h3><ul>
     <li><b>新工具：易读性概况。</b>粘贴文本，或添加 .txt / .docx 文件，就能看到句子长度、长度分布图、最长的几个句子，以及哪些句子超过了你设定的上限（英文默认 25 个词，中文默认 50 个字）。英文文本还会估算 Flesch 易读度和 Flesch-Kincaid 年级。它只是写作辅助工具：不检测 AI 写作，不计入 ALETHEIA 的分数，也不通过网络发送任何内容。</li>
     <li><b>参考文献核查会标出撤稿声明。</b>如果某条参考文献在 Crossref 或 OpenAlex 的记录里列有撤稿、撤回或关注声明（expression of concern），结果里会显示标记和简短说明，CSV 和 HTML 报告里也会写明。这些信息来自页面本来就会获取的记录，不会多发任何请求。没有声明不代表这篇论文从未被撤稿，因为记录并不完整。</li>
@@ -1626,7 +1656,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>An ALETHEIA result is not evidence of misconduct and must not be the sole basis for any academic or employment decision.</p>
     <h2>Terms of use (free beta)</h2>
     <ul>
-      <li>ALETHEIA V1.9.10 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
+      <li>ALETHEIA V1.9.11 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
       <li>Use it to start a conversation, not to end one: look at drafts, notes and version history, and talk to the writer.</li>
       <li>Only analyse text you are allowed to share with yourself: your own writing, or writing you have a legitimate reason to review.</li>
       <li>The detection models were trained on research datasets whose upstream rights are still under review; a paid version will be retrained on cleared data.</li>
@@ -1659,7 +1689,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>ALETHEIA 的结果不是不当行为的证据，不能作为任何学术或雇佣决定的唯一依据。</p>
     <h2>使用条款（免费测试版）</h2>
     <ul>
-      <li>ALETHEIA V1.9.10 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
+      <li>ALETHEIA V1.9.11 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
       <li>用它来开启一次对话，而不是结束对话：看看草稿、笔记和版本历史，并和作者谈谈。</li>
       <li>只分析你有权查看的文本：你自己写的，或你有正当理由审阅的文本。</li>
       <li>检测模型用研究数据集训练，这些数据集的上游版权仍在审查中；付费版将用已获许可的数据重新训练。</li>
@@ -1729,8 +1759,8 @@ table.evt td,table.sig td{vertical-align:top}
 </div></footer>
 <div class="tip" id="tip"></div>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<script src="model.js?v=1.9.10"></script>
-<script src="engine.js?v=1.9.10"></script>
+<script src="model.js?v=1.9.11"></script>
+<script src="engine.js?v=1.9.11"></script>
 <script>
 (function(){
 "use strict";
@@ -1828,7 +1858,7 @@ function arrowNav(sel, item, activate){ const g = document.querySelector(sel); i
 arrowNav(".tabs[role=tablist]", "[data-tab]", true);
 arrowNav(".modes[role=radiogroup]", "[data-mode]", true); arrowNav("#modelBar .mb-seg", "[data-model]", true);
 let currentFile = null, currentMeta = {};
-const BUILD = "1.9.10"; // appended to script URLs so browsers fetch new models after an update
+const BUILD = "1.9.11"; // appended to script URLs so browsers fetch new models after an update
 { const va = document.getElementById("verApp"); if (va) va.textContent = "ALETHEIA V" + BUILD; }
 function setFile(name){ currentFile = name; if (!name) currentMeta = {}; $("#filechip").style.display = name ? "flex" : "none"; $("#filename").textContent = name ? "📄 " + name + " · text extracted, review or edit below" : ""; }
 $("#clearFile").addEventListener("click", () => { setFile(null); input.value=""; updateCount(); });
@@ -1907,6 +1937,7 @@ async function handleFile(f){
       text = await extractPdf(buf);
       if (wordCount(text) < 20) throw new Error("Almost no text was found. This PDF may be a scanned image. Scanned PDFs need OCR, which the free version doesn't do.");
     } else if (ext === "docx") {
+      if (head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11 && head[3] === 0xE0) throw new Error("This looks like a password-protected or old-format Word file. Remove the password or save it as .docx in Word, then try again.");
       if (head[0] !== 0x50 || head[1] !== 0x4B) throw new Error("This doesn't look like a valid .docx file.");
       // own reader first: keeps equations (as linear text), table cells and headings; mammoth's raw text drops equations
       try {
@@ -1918,7 +1949,9 @@ async function handleFile(f){
       } catch (e) {
         console.warn("docx reader fell back to mammoth", e);
         if (!window.mammoth) await loadScript("mammoth.browser.min.js");
-        const r = await window.mammoth.extractRawText({ arrayBuffer: buf });
+        let r;
+        try { r = await window.mammoth.extractRawText({ arrayBuffer: buf }); }
+        catch (e2) { console.warn("mammoth could not read the file", e2); throw new Error("This .docx file is damaged and could not be read. Try opening it in Word and saving it again, or paste the text."); }
         text = r.value;
       }
     } else {
@@ -1926,6 +1959,7 @@ async function handleFile(f){
       if (/\u0000/.test(text.slice(0, 2000))) throw new Error("This file appears to be binary, not plain text.");
     }
     text = text.replace(/\n{3,}/g, "\n\n").trim();
+    if (!wordCount(text)) throw new Error("No text was found in this file.");
     if (docxSrc) docxSrc.text = text;
     input.value = text; setFile(name); setTab("paste"); updateCount();
     showMsg(`Extracted ${wordCount(text).toLocaleString()} words. Review the text below, then press Analyse.`, "info");
@@ -2174,6 +2208,13 @@ function renderSim(scroll){
   for (const b of S.blocks) { html += esc(text.slice(pos, b.s)); html += `<mark class="sm" style="background:${col(b.n)}"><sup style="background:${ink(b.n)}">${b.n}</sup>${esc(text.slice(b.s, b.e))}</mark>`; pos = b.e; }
   html += esc(text.slice(pos));
   const fails = R.failed.wiki + R.failed.openalex, tried = R.searches ? R.searches.wiki + R.searches.openalex : R.queries * 2;
+  // transparency: the phrases that were searched online (the only parts of the text that left the browser)
+  const PH = A.searchedPhrases ? A.searchedPhrases(R, S) : [], phc = (k) => PH.filter(p => p.services.includes(k)).length, phWeb = phc("web");
+  const SV = { wiki: ["Wikipedia", "Wikipedia"], openalex: ["OpenAlex", "OpenAlex"], web: ["Web", "网络搜索"] };
+  const phOpen = !!(sp.querySelector("#simPhrases") || {}).open;
+  const phr = PH.length ? `<details class="covmore" id="simPhrases"${phOpen ? " open" : ""}><summary>${bz(`Phrases searched online (${PH.length})`, `在线搜索的短语（${PH.length} 个）`)}</summary>
+    <p>${bz(`Only these ${PH.length} phrases left this browser, never the whole document. Each was searched as an exact phrase, ignoring case and punctuation: ${phc("wiki")} on Wikipedia, ${phc("openalex")} on OpenAlex${phWeb ? `, ${phWeb} on the web search` : ""}. “Counted in” shows the numbered sources whose counted match covers the phrase with the current filters.`, `只有下面这 ${PH.length} 个短语离开了这个浏览器，整篇文档没有被发送。每个短语都按完整短语搜索（不分大小写、忽略标点）：${phc("wiki")} 个在 Wikipedia，${phc("openalex")} 个在 OpenAlex${phWeb ? `，${phWeb} 个在网络搜索` : ""}。“计入来源”列出在当前筛选条件下、匹配覆盖这个短语的编号来源。`)}</p>
+    <ol class="phr">${PH.map(p => `<li><q>${esc(p.text)}</q><small>${bz("Searched on: ", "搜索位置：")}${p.services.map(k => bz(SV[k][0], SV[k][1])).join(" · ")} · ${p.sources.length ? bz("Counted in:", "计入来源：") + p.sources.map(n => `<span class="snum" style="background:${ink(n)}">${n}</span>`).join("") : bz("Counted in: none", "计入来源：无")}</small></li>`).join("")}</ol></details>` : "";
   sp.innerHTML = `<p class="sec-k">01 · ${bz("Similarity", "相似度")}</p>
     ${R.searchFailed ? `<p class="simwarn simbad"><b>${bz("Incomplete result.", "结果不完整。")}</b> ${bz(`${fails} of ${tried} online searches failed (network problem or the services' daily limit), so the percentage below is not reliable. Try again later or on another network.`, `${tried} 次在线搜索中有 ${fails} 次失败（网络问题或服务的每日限额），所以下面的百分比不可靠。请稍后或换个网络再试。`)}</p>` : ""}
     ${R.noQueries ? `<p class="simwarn">${bz("No phrase could be searched online: the text has no sentence of 10 or more English words. Only documents saved on this device were compared.", "没有可以在线搜索的短语：文本里没有 10 个英文词以上的句子。只和这台设备上保存的文档比较了。")}</p>` : ""}
@@ -2189,6 +2230,7 @@ function renderSim(scroll){
     <div class="simact"><button class="btn primary" id="simPdf">${bz("Download similarity report (PDF)", "下载相似度报告（PDF）")} <span class="arr">↓</span></button><button class="btn" id="simSave">${bz("Save this document on this device", "把这篇文档保存在本机")}</button></div>
     <p class="covnote" id="simSaveMsg">${bz("Saving keeps a copy only in this browser, so later checks can find overlap with it (like a class's earlier submissions). Nothing is uploaded. A later draft of the same piece will match its saved earlier draft; that is expected, not copying.", "保存只会在这个浏览器里留一份副本，之后的检查就能发现和它重复的内容（类似班里之前交过的作业）。不会上传任何内容。同一篇作业的新草稿会和保存过的旧草稿匹配，这是正常的，不是抄袭。")}</p>
     <h3 class="simh">${bz("Document with matches", "标出匹配的全文")}</h3><div class="simdoc">${html}</div>
+    ${phr}
     <details class="covmore"><summary>${bz("What this check can and cannot do", "这个检查能做什么、不能做什么")}</summary><p>${bz("It searches Wikipedia, OpenAlex's full-text index of scholarly works, the web (up to 20 phrases through Serper, which returns Google results), documents saved on this device, and any sources you add. It does not search paywalled articles, or other students' work in Turnitin's private database, so a low score does not mean the text is original. Only 40 phrases are searched on Wikipedia, 20 on the web and 15 on OpenAlex, and for OpenAlex only abstracts can be compared word for word, so copied passages between the phrases can be missed. Matches show shared wording, not misconduct: quotations, common phrases and shared task wording also match.", "它搜索 Wikipedia、OpenAlex 的学术全文索引、网页（最多 20 个短语，通过返回 Google 结果的 Serper）、这台设备上保存的文档，以及你添加的来源。它不搜索付费文章，也搜不到 Turnitin 私有数据库里其他学生的作业，所以分数低不代表文字是原创的。在线只在 Wikipedia 搜索 40 个短语、在网上搜索 20 个、在 OpenAlex 搜索 15 个，而且 OpenAlex 的论文只能逐词比对摘要，所以夹在这些短语之间的抄袭可能会漏掉。匹配只说明用词相同，不代表学术不端：引语、常见说法和相同的任务要求也会匹配。")}</p></details>`;
   const re = () => { simFilters = { excludeBibliography: $("#sfBib").checked, excludeQuotes: $("#sfQuote").checked, minWords: +$("#sfMin").value, excludeSources: simFilters.excludeSources || [] }; simPdfBlob = null; renderSim(); };
   ["#sfBib", "#sfQuote", "#sfMin"].forEach(k => $(k).addEventListener("change", re));
@@ -2484,6 +2526,7 @@ function render(r){
   $("#newScan").onclick = () => { input.value = ""; setFile(null); updateCount(); $("#results").style.display = "none"; { const fl = $("#donFloat"); if (fl) fl.classList.remove("show"); } window.scrollTo({ top: 0, behavior: (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth" }); input.focus(); };
 
   $("#doc").innerHTML = docHtml(r);
+  { const lg = $("#lgSeg"), ll = $("#lgLead"); if (lg) lg.hidden = !r.sentences.some(s => s.segAI && !s.segLead); if (ll) ll.hidden = !r.sentences.some(s => s.segLead); }
   bindSentences(r);
 
   // Paragraph bars
@@ -2517,12 +2560,22 @@ function docHtml(r){
   return r.blocks.map(b => {
     if (b.type === "prose" || b.type === "list-prose") {
       const ss = bySent.get(b.i) || [];
-      return `<p data-b="${b.i}">` + ss.map(({ s, idx }) => `<span class="s ${s.cat}${s.segAI ? " segai" : ""}${s.segLead ? " seglead" : ""}" data-i="${idx}">${markedText(s)}</span>`).join(" ") + `</p>`;
+      return `<p data-b="${b.i}">` + ss.map(({ s, idx }) => `<span class="s ${s.cat}${s.segAI ? " segai" : ""}${s.segLead ? " seglead" : ""}" data-i="${idx}">${srLabel(s)}${markedText(s)}</span>`).join(" ") + `</p>`;
     }
     if (b.type === "heading") return `<p class="blk-h" data-b="${b.i}">${esc(b.text.replace(/^#+\s*/, ""))}</p>`;
     if (b.type === "equation") return `<p class="blk-x blk-eq" data-b="${b.i}" title="Formula lines are shown but not scored">${esc(b.text)}</p>`;
     return `<p class="blk-x" data-b="${b.i}"><em>${TYPE_LABEL[b.type] || "Excluded"}</em>${esc(b.text)}</p>`;
   }).join("");
+}
+// 2026-12-10 (WCAG 1.4.1): screen-reader label per highlighted sentence (EN/ZH); the human-like label is read only while
+// "Show human-like" is on. Display only: reads s.cat / s.segAI / s.segLead, changes nothing about how they are computed.
+const SR_CAT = { strong: ["Strong AI-like signals", "强烈的 AI 式信号"], moderate: ["Moderate AI-like signals", "中等的 AI 式信号"], human: ["Human-like signals", "像人写的信号"] };
+function srLabel(s){
+  let h = "";
+  const c = SR_CAT[s.cat];
+  if (c) h += `<span class="sr-only${s.cat === "human" ? " srh" : ""}">${bz(c[0] + ": ", c[1] + "：")}</span>`;
+  if (s.segAI) h += `<span class="sr-only">${s.segLead ? bz("Screening lead: ", "筛查线索：") : bz("In a highlighted AI-like segment: ", "位于标注的 AI 式片段：")}</span>`;
+  return h;
 }
 // V1.8.4 (test): words inside flagged segments that pulled the segment score up and that are typical of AI text.
 function markedText(s){
@@ -2796,7 +2849,7 @@ var ZH2 = {
 "That file is larger than 10 MB. Please upload a smaller file or paste the text.":"文件超过 10 MB。请上传更小的文件，或直接粘贴文字。",
 "Old .doc files aren't supported. Please save as .docx or PDF.":"不支持旧版 .doc 文件。请另存为 .docx 或 PDF。","Unsupported file type. Use .txt, .docx or .pdf.":"不支持这种文件类型。请使用 .txt、.docx 或 .pdf。","PDFs over 200 pages aren't supported in the free version.":"免费版不支持超过 200 页的 PDF。",
 "This doesn't look like a valid PDF.":"这不像是有效的 PDF 文件。","Almost no text was found. This PDF may be a scanned image. Scanned PDFs need OCR, which the free version doesn't do.":"几乎没有找到文字。这个 PDF 可能是扫描图片，需要文字识别（OCR），免费版不支持。",
-"This doesn't look like a valid .docx file.":"这不像是有效的 .docx 文件。","This file appears to be binary, not plain text.":"这个文件似乎是二进制文件，不是纯文本。","Could not read that file.":"无法读取这个文件。",
+"This doesn't look like a valid .docx file.":"这不像是有效的 .docx 文件。","This file appears to be binary, not plain text.":"这个文件似乎是二进制文件，不是纯文本。","Could not read that file.":"无法读取这个文件。","This looks like a password-protected or old-format Word file. Remove the password or save it as .docx in Word, then try again.":"这看起来是设有密码的 Word 文件或旧格式的 Word 文件。请在 Word 中取消密码或另存为 .docx，然后重试。","This .docx file is damaged and could not be read. Try opening it in Word and saving it again, or paste the text.":"这个 .docx 文件已损坏，无法读取。请在 Word 中打开并重新保存，或直接粘贴文字。","No text was found in this file.":"这个文件中没有找到文字。",
 "Loading Deep Scan models…":"正在加载深度扫描模型…","Deep Scan cancelled.":"深度扫描已取消。","Building PDF report…":"正在生成 PDF 报告…","Download PDF report":"下载 PDF 报告","Building annotated copy…":"正在生成标注副本…",
 "Standard engine: preprocessing, 23 features, GBM document model":"标准引擎：预处理、23 个特征、GBM 文档模型","n-gram stylometric model and register analysis on the full document":"全文 n-gram 文体模型与文体类型分析",
 "Paragraph-level n-gram scoring":"段落级 n-gram 评分","Sentence counts for window and bootstrap analysis":"为窗口和自助法分析统计句子","Combining evidence":"综合证据","AI coverage: overlapping segment scoring":"AI 覆盖率：重叠片段评分",

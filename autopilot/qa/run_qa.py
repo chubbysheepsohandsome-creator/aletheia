@@ -8,6 +8,7 @@ import sys, os, re, json, glob, time, threading, subprocess, argparse, urllib.pa
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser(); ap.add_argument("site"); ap.add_argument("--expect-version", default=None); ap.add_argument("--out", default="/tmp/qa_out"); ap.add_argument("--chrome", default=None)
+ap.add_argument("--update-snapshot", action="store_true", help="rewrite autopilot/qa/snapshot.json from this run (only when the owner has deliberately changed the detector)")
 A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__)); PORT = 8766; B = f"http://localhost:{PORT}/"
 FAILS = []
@@ -24,6 +25,17 @@ WIKI = "A Markov chain or Markov process is a stochastic process describing a se
 WEBPAGE = "Music maths blog. Python turns the chords into counts and Excel uses matrix powers and random numbers to generate twelve chord sections of a new piece of music for the listener."
 SIMDOC = open(os.path.join(HERE, "sample_similarity.txt")).read()
 ALLOWED_EXT = ("pagead2.googlesyndication.com",)
+# detector snapshot (added 2026-12-11): the headline % and highlight counts the detector gives the synthetic QA texts.
+# Any change fails QA: the detector is frozen while the owner is away. Rewrite only with --update-snapshot.
+SNAP_PATH = os.path.join(HERE, "snapshot.json"); OBS = {}
+def pct(t):
+    m = re.search(r"(\d{1,3}(?:\.\d+)?)\s*%", t or ""); return float(m.group(1)) if m else None
+def fingerprint(t, key):
+    """Finer values from the Deep Scan panel text (whitespace collapsed), so a change hidden under a 100% headline is still caught. Timing is left out."""
+    g = lambda rx: (lambda m: m.group(1) if m else None)(re.search(rx, t or ""))
+    w = g(r"Wording that raised the score\s*(.*?)\s*In our samples")
+    OBS.update({key + " %": pct(t), key + " whole-document score": g(r"Whole-document score (\d+) / 100"), key + " after seg-0.6 %": g(r"seg-0\.6\s*(\d+)%"),
+                key + " style": g(r"(?i)writing style\D{0,20}?(\d)\s*/\s*5"), key + " interval": g(r"interval (\d+[–-]\d+)"), key + " words": re.sub(r"\s+", " ", w).strip() if w else None})
 
 # 0. node unit tests for simweb.js (no browser)
 try:
@@ -35,6 +47,10 @@ try:
     check("refnotices unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP refnotices unit tests (node not installed)")
 try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_refparse.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("refparse unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP refparse unit tests (node not installed)")
+try:
     r = subprocess.run(["node", os.path.join(HERE, "test_i18n.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("EN/ZH audit (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP EN/ZH audit (node not installed)")
@@ -42,6 +58,10 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_readtext.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("readtext unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP readtext unit tests (node not installed)")
+try:
+    r = subprocess.run(["node", os.path.join(HERE, "test_highlights.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("highlight label unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
+except FileNotFoundError: print("SKIP highlight label unit tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -50,7 +70,12 @@ def cr_work(doi, title, fam, year, upd=()):
 CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and lunar sleep cycles in adults", "Smith", 2019,
                                       [("retraction", "10.5555/rn.notice", "publisher"), ("retraction", "10.5555/rn.notice", "retraction-watch")]),
       "10.5555/rn.clean": cr_work("10.5555/rn.clean", "A tidy study of garden snails", "Lee", 2020),
-      "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")])}
+      "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")]),
+      # added 2026-12-09: a DOI whose record has a different title than the reference, and that record is retracted
+      "10.5555/rn.other": cr_work("10.5555/rn.other", "Magnetic fields of distant synthetic asteroids", "Nguyen", 2017, [("retraction", "10.5555/rn.othernotice", "retraction-watch")])}
+# two references whose DOI resolves to a record with a different title (one of those records lists a retraction notice)
+REFS_DOI = ("Taylor, R. (2017). School gardens and reading scores in rural towns. Journal of Synthetic Tests, 3, 5-9. https://doi.org/10.5555/rn.other\n\n"
+            "Lee, K. (2020). Weekend sleep and maths homework in teenagers. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean")
 OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
 REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
         "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
@@ -106,7 +131,7 @@ with sync_playwright() as p:
         pg.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); pg.wait_for_timeout(400)
         return re.sub(r"\s+", " ", pg.text_content("#deepPanel") or "")
     for lv, st, nm in [(None, False, "General"), ("1", True, "High"), ("2", True, "Very high")]:
-        t = run(lv, st); check(f"deep scan {nm}", "%" in t and "undefined" not in t and "NaN" not in t, t[:90])
+        t = run(lv, st); check(f"deep scan {nm}", "%" in t and "undefined" not in t and "NaN" not in t, t[:90]); fingerprint(t, f"sample_essay {nm}")
     # 1b. accessibility (2026-12-03): live announcement, focus to results, progressbar, arrow keys in tabs and radio groups
     try:
         sr = pg.inner_text("#srStatus").strip(); foc = pg.evaluate("document.activeElement && document.activeElement.id")
@@ -129,12 +154,58 @@ with sync_playwright() as p:
         check("similarity error message renders (no raw markup) and is announced", "could not finish" in mt and "<span" not in mt and "mock failure" in mt and "could not finish" in st2, f"{mt[:80]!r} / {st2[:40]!r}")
         m2.close()
     except Exception as e: check("a11y checks", False, str(e)[:160])
+    # 1c. highlighted document (2026-12-10, WCAG 1.4.1): levels differ by shape marker + underline style + sr label, not colour alone
+    HL = """() => { const q = s => [...document.querySelectorAll('#doc ' + s)], cs = (e, p) => getComputedStyle(e, p || null);
+        const vis = e => [...e.querySelectorAll('.en-i,.zh-i')].filter(x => cs(x).display !== 'none').map(x => x.textContent).join('');
+        const lab = el => [...el.querySelectorAll(':scope > .sr-only')].filter(x => cs(x).display !== 'none').map(vis).join('');
+        const st = q('.s.strong'), md = q('.s.moderate'), hu = q('.s.human'), sg = q('.s.segai:not(.seglead)'), ld = q('.s.seglead');
+        return { ns: st.length, nm: md.length, nh: hu.length, nsg: sg.length, nld: ld.length, labelled: [...st, ...md].filter(e => lab(e).length).length,
+          mS: st[0] ? cs(st[0], '::before').content : '', mM: md[0] ? cs(md[0], '::before').content : '', mH: hu[0] ? cs(hu[0], '::before').content : '',
+          lS: st[0] ? lab(st[0]) : '', lM: md[0] ? lab(md[0]) : '', lH: hu[0] ? lab(hu[0]) : '', lSeg: sg[0] ? lab(sg[0]) : '',
+          bS: sg[0] ? cs(sg[0]).borderBottomStyle : '', bL: ld[0] ? cs(ld[0]).borderBottomStyle : '',
+          lgSeg: cs(document.getElementById('lgSeg')).display !== 'none', lgLead: cs(document.getElementById('lgLead')).display !== 'none',
+          copy: document.querySelector('#doc .sr-only') ? cs(document.querySelector('#doc .sr-only')).userSelect : '' }; }"""
+    try:
+        hd = pg.evaluate(HL)
+        OBS.update({"sample_essay strong": hd["ns"], "sample_essay moderate": hd["nm"], "sample_essay human-like": hd["nh"], "sample_essay segment sentences": hd["nsg"], "sample_essay leads": hd["nld"]})
+        okseg = hd["nsg"] > 0 and hd["bS"] == "solid" and "In a highlighted AI-like segment" in hd["lSeg"] and hd["lgSeg"] and hd["lgLead"] == (hd["nld"] > 0) and (hd["nld"] == 0 or hd["bL"] == "dashed") and hd["copy"] == "none"
+        check("highlights: AI-like segments solid underline + sr label, legend matches", okseg, f"segai={hd['nsg']}({hd['bS']}) leads={hd['nld']}({hd['bL']}) legend={hd['lgSeg']}/{hd['lgLead']} label={hd['lSeg'][:45]!r} copy={hd['copy']}")
+        hoff = (hd["mH"], hd["lH"]); pg.check("#showHuman"); hon = pg.evaluate(HL); pg.uncheck("#showHuman")
+        check("highlights: human-like marker and label only while shown", hd["nh"] > 0 and hoff[0] == "none" and "Human-like" not in hoff[1] and "○" in hon["mH"] and hon["lH"].startswith("Human-like signals"), f"human={hd['nh']} off={hoff} on={(hon['mH'], hon['lH'][:30])}")
+        h2 = page(); h2.goto(B + "index.html#detect"); h2.wait_for_timeout(1000)
+        h2.select_option("#sample", "ai"); h2.wait_for_timeout(300); h2.click("#go")
+        h2.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); h2.wait_for_timeout(400)
+        h3 = h2.evaluate(HL)
+        fingerprint(re.sub(r"\s+", " ", h2.text_content("#deepPanel") or ""), "demo ai sample"); OBS.update({"demo ai sample strong": h3["ns"], "demo ai sample moderate": h3["nm"]})
+        okh = h3["ns"] + h3["nm"] > 0 and h3["labelled"] == h3["ns"] + h3["nm"] and (h3["ns"] == 0 or ("▲" in h3["mS"] and h3["lS"].startswith("Strong AI-like signals: "))) and (h3["nm"] == 0 or ("△" in h3["mM"] and h3["lM"].startswith("Moderate AI-like signals: ")))
+        check("highlights: shape marker and sr label on every strong/moderate sentence", okh, f"strong={h3['ns']} moderate={h3['nm']} labelled={h3['labelled']} marker={h3['mS']!r}/{h3['mM']!r} label={h3['lS'][:30]!r}")
+        h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
+        fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
+        h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
+        fc = h2.evaluate("() => { const e = document.getElementById('qaLead'); return [getComputedStyle(e).borderBottomStyle, getComputedStyle(e, '::before').content, getComputedStyle(e).borderBottomColor]; }")
+        check("highlights: screening lead dashed; cues survive forced colours", fl == "dashed" and fc[0] == "dashed" and "▲" in fc[1], f"lead={fl} forced={fc}")
+        h2.close()
+    except Exception as e: check("highlight cue checks", False, str(e)[:160])
     for m in ["v196", "seg07", "current"]:
         if pg.locator(f'#modelBar [data-model="{m}"]').count():
-            pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t)
+            pg.click(f'#modelBar [data-model="{m}"]'); t = run(None, True); check(f"model {m}", "%" in t and "NaN" not in t); OBS[f"sample_essay model {m} %"] = pct(t)
+    if A.update_snapshot:
+        json.dump(OBS, open(SNAP_PATH, "w"), indent=1, sort_keys=True); print("WROTE " + SNAP_PATH)
+    try:
+        SNAP = json.load(open(SNAP_PATH))
+        diff = {k: (SNAP.get(k), OBS.get(k)) for k in sorted(set(SNAP) | set(OBS)) if SNAP.get(k) != OBS.get(k)}
+        check("detector snapshot unchanged", not diff and len(OBS) >= 30, f"{len(OBS)} values" if not diff else "expected/got " + "; ".join(f"{k}: {a} -> {b}" for k, a, b in [(k,) + v for k, v in diff.items()])[:300])
+    except FileNotFoundError: check("detector snapshot unchanged", False, "autopilot/qa/snapshot.json missing")
     pg.click("#langBtn"); pg.wait_for_timeout(400)
     zh = pg.eval_on_selector_all("#deepPanel .zh-i", "a=>a.filter(x=>getComputedStyle(x).display!=='none').length")
-    check("Chinese toggle shows ZH text", zh > 0, str(zh)); pg.click("#langBtn"); pg.wait_for_timeout(300)
+    check("Chinese toggle shows ZH text", zh > 0, str(zh))
+    try:
+        zl = pg.evaluate("""() => { const vis = e => e ? [...e.querySelectorAll('.en-i,.zh-i')].filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent).join('') : '';
+            const s = document.querySelector('#doc .s > .sr-only:not(.srh)'), seg = document.getElementById('lgSeg');
+            return [vis(s), getComputedStyle(seg).display !== 'none' ? vis(seg) : '-', document.querySelector('.legend').innerText]; }""")
+        check("highlights: sr label and legend in ZH", re.search(r"[一-鿿]", zl[0] or "") and "AI-like" not in zl[0] and (zl[1] == "-" or "实线下划线" in zl[1]) and "强烈的 AI 式信号" in zl[2], str(zl)[:120])
+    except Exception as e: check("highlights: sr label and legend in ZH", False, str(e)[:120])
+    pg.click("#langBtn"); pg.wait_for_timeout(300)
     try:
         with pg.expect_download(timeout=120000) as d:
             pg.click("#mkPdf"); pg.wait_for_timeout(3000); pg.click("#pdfSave")
@@ -152,6 +223,25 @@ with sync_playwright() as p:
         big = pg.text_content("#simPanel .simbig"); srcs = pg.text_content("#simPanel .srcs") or ""
         check(f"similarity {lang} score", big and big.strip() not in ("0%", ""), big)
         check(f"similarity {lang} sources", "Markov" in srcs, srcs[:80].replace("\n", " "))
+        # 2026-12-07: the list of phrases searched online (transparency); EN and ZH
+        try:
+            ph = pg.evaluate("""() => { const d = document.querySelector('#simPanel #simPhrases'); if (!d) return null; d.open = true;
+                const li = [...d.querySelectorAll('.phr li')]; return { sum: d.querySelector('summary').innerText, n: li.length, txt: d.innerText,
+                  counted: li.filter(x => x.querySelector('.snum')).length, quotes: li.map(x => x.querySelector('q').textContent) }; }""")
+            okp = ph and ph["n"] >= 2 and ph["counted"] >= 1 and str(ph["n"]) in ph["sum"] and all(re.sub(r"\s+", " ", q) in re.sub(r"\s+", " ", SIMDOC) for q in ph["quotes"])
+            if lang == "en": okp = okp and "Phrases searched online" in ph["sum"] and "Wikipedia" in ph["txt"] and "OpenAlex" in ph["txt"] and "Web" in ph["txt"] and "Counted in" in ph["txt"]
+            else: okp = okp and "在线搜索的短语" in ph["sum"] and "计入来源" in ph["txt"] and "网络搜索" in ph["txt"] and "Searched on" not in ph["txt"]
+            check(f"similarity {lang} phrases searched list", bool(okp), f"{ph and ph['n']} phrases, {ph and ph['counted']} counted, {ph and ph['sum'][:40]!r}")
+            if lang == "en":
+                pg.uncheck("#sfQuote") if pg.is_checked("#sfQuote") else pg.check("#sfQuote"); pg.wait_for_timeout(300)
+                st = pg.evaluate("() => { const d = document.querySelector('#simPanel #simPhrases'); return !!(d && d.open); }")
+                pg.click("#sfQuote"); pg.wait_for_timeout(300)
+                check("phrases list stays open after a filter change", st)
+            pg.set_viewport_size({"width": 390, "height": 900}); pg.wait_for_timeout(300)
+            ov = pg.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            pg.locator("#simPhrases").screenshot(path=os.path.join(A.out, f"sim_phrases_{lang}_390.png"))
+            check(f"similarity {lang} phrases list fits 390 px", ov <= 0, f"overflow {ov}px"); pg.set_viewport_size({"width": 1360, "height": 900}); pg.wait_for_timeout(200)
+        except Exception as e: check(f"similarity {lang} phrases searched list", False, str(e)[:160])
         sr = pg.inner_text("#srStatus"); check(f"similarity {lang} result announced", ("Similarity check finished" if lang == "en" else "相似度检查完成") in sr, sr[:40])
         if lang == "en":
             check("similarity web source (mock relay)", "Music maths" in srcs, srcs[:120].replace("\n", " "))
@@ -177,6 +267,7 @@ with sync_playwright() as p:
                 sp = os.path.join(A.out, "similarity.pdf"); d.value.save_as(sp)
                 from pypdf import PdfReader
                 t = " ".join((x.extract_text() or "") for x in PdfReader(sp).pages); check("similarity PDF", "undefined" not in t and "NaN" not in t and "Sources" in t, f"{len(t)} chars")
+                check("similarity PDF lists phrases searched online", "PHRASES SEARCHED ONLINE" in t and "Searched on: Wikipedia" in t and "Counted in:" in t, f"{len(t)} chars")
             except Exception as e: check("similarity PDF", False, str(e)[:120])
             pg.click('.modes [data-mode="deep"]'); pg.wait_for_timeout(300); check("mode switch hides similarity panel", pg.is_hidden("#simPanel"))
         if lang == "zh":
@@ -215,6 +306,44 @@ with sync_playwright() as p:
                   f"{len(pt)} chars, missing={[x for x in need if x not in ptn]}, leak={leak}, ext={len(reqs)}, label={lbl}")
         except Exception as e: check(f"writing process PDF {lang} x{len(files)}", False, str(e)[:160])
 
+    # 3a. writing process wording (added 2026-12-12): session order is approximate (IJDC 2023), empty sessions explained,
+    # and a Word template given as a full path (may contain a user name) is hidden while file names are hidden (page + PDF)
+    import zipfile
+    def with_template(src, dst, tmpl):
+        with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                data = zi.read(it.filename)
+                if it.filename == "docProps/app.xml": data = data.replace(b"</Properties>", f"<Template>{tmpl}</Template></Properties>".encode())
+                zo.writestr(it, data)
+        return dst
+    want = {"en": ["in the order Word lists them", "approximate", "First session (approx.)", "saved as RTF or sent by email"],
+            "zh": ["按 Word 列出的顺序", "只是大致的", "第一次（大致）", "另存为 RTF"]}
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "process.html"); pg.wait_for_timeout(300)
+            pg.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")); pg.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg.wait_for_timeout(300)
+            tl = pg.inner_text("#p-timeline"); miss = [x for x in want[lang] if x not in tl]
+            check(f"writing process {lang} session order approximate + empty sessions explained", not miss, f"missing={miss}")
+        except Exception as e: check(f"writing process {lang} session wording", False, str(e)[:160])
+    try:
+        PATH_T = "C:\\Users\\Synthetic Tester\\AppData\\Roaming\\Microsoft\\Templates\\Normal.dotm"
+        fpath = with_template(os.path.join(HERE, "fx", "rich.docx"), os.path.join(A.out, "template_path.docx"), PATH_T)
+        fplain = with_template(os.path.join(HERE, "fx", "rich.docx"), os.path.join(A.out, "template_plain.docx"), "Normal.dotm")
+        pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(300)
+        pg.set_input_files("#file-input", fpath); pg.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg.wait_for_timeout(300)
+        kv_hidden = pg.text_content("#kv") or ""
+        with pg.expect_download(timeout=60000) as d: pg.click("#btn-dl-pdf")
+        pp = os.path.join(A.out, "process_template_hidden.pdf"); d.value.save_as(pp)
+        from pypdf import PdfReader
+        pt = re.sub(r"\s+", " ", " ".join((x.extract_text() or "") for x in PdfReader(pp).pages))
+        pg.click("#btn-reveal"); pg.wait_for_timeout(300); kv_shown = pg.text_content("#kv") or ""
+        pg2 = page(); pg2.goto(B + "process.html"); pg2.wait_for_timeout(300)
+        pg2.set_input_files("#file-input", fplain); pg2.wait_for_selector("#main-results:not(.hidden)", timeout=60000); pg2.wait_for_timeout(300)
+        kv_plain = pg2.text_content("#kv") or ""
+        ok = "Synthetic Tester" not in kv_hidden and "Template[hidden" in kv_hidden and "Synthetic Tester" not in pt and "Template [hidden" in pt and "Synthetic Tester" in kv_shown and "Normal.dotm" in kv_plain
+        check("writing process template path hidden with names (page + PDF)", ok, f"hidden={'Synthetic Tester' not in kv_hidden}, pdf={'Synthetic Tester' not in pt}, shown={'Synthetic Tester' in kv_shown}, plain={'Normal.dotm' in kv_plain}")
+    except Exception as e: check("writing process template path hidden with names (page + PDF)", False, str(e)[:160])
+
     # 3b. reference check: retraction / concern notices from already-fetched records (mocked Crossref + OpenAlex), EN and ZH
     for lang in ["en", "zh"]:
         try:
@@ -235,7 +364,35 @@ with sync_playwright() as p:
                 ok = len(txt) == 4 and nb == [1, 0, 1, 1] and "列有撤稿声明" in txt[0] and "列有关注声明" in txt[2] and "撤稿或关注声明" in stats and "OpenAlex" in txt[3] and "有 3 条" in summ
             check(f"reference check {lang} retraction notices", ok, f"badges={nb}, cards={len(txt)}")
         except Exception as e: check(f"reference check {lang} retraction notices", False, str(e)[:160])
-    m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS); m.click("#btn-check")
+    # 3b2. reference check: DOI resolves to a record with a different title (added 2026-12-09) -> DOI badge + softer notice box, EN and ZH
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS_DOI); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); n = cards.count(); txt = [cards.nth(i).inner_text() for i in range(n)]
+            cnt = lambda sel: [cards.nth(i).locator(sel).count() for i in range(n)]
+            db, sb, rb, soft = cnt(".doi-badge"), cnt(".rn-doi-badge"), cnt(".rn-badge"), cnt(".rn-box.soft")
+            summ = pg.text_content("#rn-summary") or ""; stats = pg.text_content("#stats-row") or ""
+            base = n == 2 and db == [1, 1] and sb == [1, 0] and rb == [0, 0] and soft == [1, 0] and "10.5555/rn.othernotice" in txt[0]
+            if lang == "en":
+                ok = (base and "DOI points to a different title" in txt[1] and "Notice on the DOI's record" in txt[0] and "may not be about the work" in txt[0]
+                      and "the DOI belongs to a record with a different title" in txt[1] and "DOI → different title2" in stats
+                      and "Retraction / concern notices" not in stats and "1 reference(s) have a DOI" in summ and "matched record" not in summ)
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+                cp = os.path.join(A.out, "references_doi.csv"); d.value.save_as(cp); csv = open(cp, encoding="utf-8").read()
+                ok_csv = csv.splitlines()[0].endswith('"doi_title_mismatch"') and "[record of the cited DOI; title differs] retraction 10.5555/rn.othernotice [retraction-watch]" in csv and csv.count('"yes"') == 2
+                check("reference check CSV marks DOI title mismatch", ok_csv, csv.splitlines()[0][-60:])
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-html")
+                hp = os.path.join(A.out, "references_doi.html"); d.value.save_as(hp); html = open(hp, encoding="utf-8").read()
+                check("reference check HTML report explains DOI mismatch", html.count('class="dm"') == 3 and "1 reference(s) have a DOI" in html, str(html.count('class="dm"')))
+            else:
+                eng = [w for w in ["different title", "Notice on", "belongs to", "Differs", "title similarity"] if any(w in x for x in txt)]
+                ok = (base and "DOI 指向其他标题" in txt[1] and "DOI 对应记录列有声明" in txt[0] and "这个 DOI 对应的记录标题不同" in txt[1]
+                      and "DOI 指向其他标题" in stats and "撤稿或关注声明" not in stats and "有 1 条参考文献" in summ and not eng)
+            check(f"reference check {lang} DOI points to a different title", ok, f"doi={db}, soft={sb}, rn={rb}, box={soft}, stats={stats[-60:]!r}")
+        except Exception as e: check(f"reference check {lang} DOI points to a different title", False, str(e)[:160])
+    m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")
     m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
     check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
 
@@ -271,8 +428,64 @@ with sync_playwright() as p:
     m = page(w=390); m.goto(B + "readability.html"); m.wait_for_timeout(300); m.fill("#rd-text", ESSAY); m.click("#btn-run"); m.wait_for_timeout(500)
     m.screenshot(path=os.path.join(A.out, "readability_mobile.png"), full_page=True)
     check("readability mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
+    # 2026-12-12: hatch set through a class (no inline fill), so forced-colors can restyle it; honest privacy chip wording
+    try:
+        HJS = """() => { const g = e => e ? getComputedStyle(e) : {}; const o = document.querySelector('#rd-hist rect.bar.over'), n = document.querySelector('#rd-hist rect.bar:not(.over)');
+            return { inl: o ? o.getAttribute('style') : 'none', of: g(o).fill, os: g(o).stroke, nf: g(n).fill, hb: g(document.querySelector('#rdHatch .hb')).fill, hl: g(document.querySelector('#rdHatch .hl')).stroke,
+                     chip: [...document.querySelectorAll('.hchip')].map(c => c.innerText).join(' | ') }; }"""
+        res = {}
+        for fc, lang in [("none", "en"), ("active", "zh")]:
+            h = page(lang); h.emulate_media(forced_colors=fc); h.goto(B + "readability.html"); h.wait_for_timeout(300)
+            h.fill("#rd-text", ESSAY); h.click("#btn-run"); h.wait_for_timeout(400); res[fc] = h.evaluate(HJS)
+        a, f = res["none"], res["active"]
+        ok = (a["inl"] is None and "rdHatch" in a["of"] and a["nf"] != a["hb"] and "Your text is not sent anywhere" in a["chip"] and "network" not in a["chip"]
+              and "rdHatch" in f["of"] and f["hb"] != f["hl"] and f["nf"] == f["hl"] and "不会被发送到任何地方" in f["chip"] and "网络请求" not in f["chip"])
+        check("readability hatch by class survives forced colours; privacy chip EN/ZH", ok, f"normal={a}, forced={f}")
+    except Exception as e: check("readability hatch by class survives forced colours; privacy chip EN/ZH", False, str(e)[:160])
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
+
+    # 3d. upload fuzz (added 2026-12-11): malformed .docx files from make_fuzz.py must give a readable EN/ZH message,
+    # never a page error, a hang, raw library text or (for a damaged body) a silent empty report; valid odd files still load.
+    try:
+        fzd = os.path.join(A.out, "fuzz"); r = subprocess.run([sys.executable, os.path.join(HERE, "make_fuzz.py"), fzd], capture_output=True, text=True, timeout=120)
+        FZ = json.loads(r.stdout); RAW = re.compile(r"ZIP archive|Failed to fetch|Missing word|Unsupported ZIP|Corrupted|Bug :|jszip|xmldom|End of data|TypeError|undefined")
+        CJK = re.compile(r"[一-鿿]")
+        for lang in ["en", "zh"]:
+            bad = []; e0 = len(errs)
+            for c in FZ:
+                pg = page(lang); pg.goto(B + "process.html"); pg.wait_for_timeout(200); t0 = time.time()
+                pg.set_input_files("#file-input", os.path.join(fzd, c["file"]))
+                pg.wait_for_function("document.getElementById('status-msg').textContent.trim() || !document.getElementById('main-results').classList.contains('hidden')", timeout=30000)
+                pg.wait_for_timeout(150); st = pg.text_content("#status-msg").strip(); shown = pg.is_visible("#main-results"); dt = time.time() - t0
+                ok = (shown and not st) if c["expect"] == "ok" else (st and not shown and not RAW.search(st) and (lang == "en" or CJK.search(st)) and dt < 10)
+                if c["kind"] == "ole": ok = ok and ("password" in st if lang == "en" else "密码" in st)
+                if c["kind"] == "toobig": ok = ok and "100 MB" in st
+                if not ok: bad.append(f"{c['file']}: {st[:60]!r} shown={shown} {dt:.1f}s")
+                pg.close()
+            check(f"upload fuzz: Writing Process, {len(FZ)} malformed/odd .docx files ({lang})", not bad and len(errs) == e0, "; ".join(bad)[:300] or f"{len(FZ)} files")
+        pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(200)
+        pg.set_input_files("#file-input", [os.path.join(fzd, "bad_xml.docx"), os.path.join(HERE, "fx", "rich.docx")]); pg.wait_for_timeout(1500)
+        st = pg.text_content("#status-msg")
+        check("upload fuzz: a damaged file next to a good one (good one still loads)", pg.is_visible("#main-results") and "damaged" in st, f"{st[:70]!r}")
+        pg.close()
+        SUB = ["empty.docx", "ole_header.docx", "truncated_half.docx", "corrupt_deflate.docx", "no_paragraphs.docx", "stored.docx"]
+        for url, inp, box in [("index.html#detect", "#file", "#msg"), ("readability.html", "#file-input", "#rd-status")]:
+            for lang in ["en", "zh"]:
+                pg = page(lang); pg.goto(B + url); pg.wait_for_timeout(600); bad = []; e0 = len(errs)
+                for f in SUB:
+                    pg.evaluate(f"document.querySelector('{box}').textContent=''")
+                    pg.set_input_files(inp, os.path.join(fzd, f))
+                    pg.wait_for_function(f"(()=>{{const t=document.querySelector('{box}').textContent.trim(); return t && !/…$/.test(t)}})()", timeout=30000)
+                    st = pg.inner_text(box).strip(); good = f == "stored.docx"
+                    ok = not RAW.search(st) and (lang == "en" or CJK.search(st))
+                    if good: ok = ok and (("421" in st) if "index" in url else ("loaded" in st or "已载入" in st))
+                    if f == "ole_header.docx": ok = ok and ("password" in st if lang == "en" else "密码" in st)
+                    if f == "no_paragraphs.docx": ok = ok and ("No text was found" in st if lang == "en" else "没有找到文字" in st)
+                    if not ok: bad.append(f"{f}: {st[:60]!r}")
+                pg.close()
+                check(f"upload fuzz: {url.split('#')[0]} damaged .docx messages ({lang})", not bad and len(errs) == e0, "; ".join(bad)[:300] or f"{len(SUB)} files")
+    except Exception as e: check("upload fuzz", False, str(e)[:200])
 
     # 4. other pages, theme, mobile
     for f in ["index.html#tools", "index.html#privacy", "index.html#changelog", "similarity.html", "references.html", "process.html", "readability.html"]:

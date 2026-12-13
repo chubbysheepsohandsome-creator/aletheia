@@ -28,7 +28,9 @@ textarea{min-height:240px;resize:vertical}
 .hist{width:100%;height:auto;display:block}
 .hist text{font:500 11px var(--mono);fill:var(--fg-2)}
 .hist .bar{fill:var(--accent)}
-.hist .bar.over{fill:var(--warn)}
+.hist .bar.over{fill:url(#rdHatch);stroke:var(--warn);stroke-width:1}
+.hist .hb{fill:var(--warn)}
+.hist .hl{stroke:var(--card);stroke-width:2.4;opacity:.6}
 .hist .ax{stroke:var(--line-2)}
 .long-list{margin:0;padding-left:20px}
 .long-list li{margin:0 0 10px;line-height:1.55}
@@ -39,17 +41,17 @@ textarea{min-height:240px;resize:vertical}
 .rl-vlong{background:color-mix(in srgb,var(--bad) 20%,transparent);text-decoration:underline double var(--bad) 2px;text-underline-offset:4px;border-radius:3px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin:0 0 10px}
 .legend span span{padding:1px 6px}
-@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar,.hist .bar.over{fill:CanvasText}}
+@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar{fill:CanvasText}.hist .bar.over{fill:url(#rdHatch);stroke:CanvasText;stroke-width:1.5}.hist .hb{fill:Canvas}.hist .hl{stroke:CanvasText;opacity:1}}
 @media print{#input-panel,.no-print{display:none!important}.doc{max-height:none;overflow:visible}}
 </style>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>.zh-i{display:none}html[lang="zh-CN"] .zh-i{display:inline}html[lang="zh-CN"] .en-i{display:none}</style>
-<link rel="stylesheet" href="tools.css?v=1.9.10">
+<link rel="stylesheet" href="tools.css?v=1.9.11">
 </head>
 <body>
 <header class="top"><div class="bar">
-  <a class="brand" href="index.html#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.10</small></a>
+  <a class="brand" href="index.html#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.11</small></a>
   <nav aria-label="Main"><a href="index.html#detect"><span class="en-i">Detect</span><span class="zh-i">检测</span></a><a href="index.html#tools" class="on"><span class="en-i">Tools</span><span class="zh-i">工具</span></a><a href="index.html#technology"><span class="en-i">Technology</span><span class="zh-i">技术</span></a><a href="index.html#research"><span class="en-i">Research</span><span class="zh-i">研究</span></a><a href="index.html#changelog"><span class="en-i">Changelog</span><span class="zh-i">更新日志</span></a><a href="index.html#history"><span class="en-i">History</span><span class="zh-i">历史</span></a></nav>
   <div class="hdr-actions"><button class="iconbtn" id="btn-lang" type="button" aria-label="Switch language / 切换语言">中文</button><button class="iconbtn" id="btn-theme" type="button" aria-label="Switch light or dark theme"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg></button></div>
 </div></header>
@@ -58,7 +60,7 @@ textarea{min-height:240px;resize:vertical}
     <p class="eyebrow"><span class="en-i">ALETHEIA Tools · Readability Profile</span><span class="zh-i">ALETHEIA 工具 · 易读性概况</span></p>
     <h1><span class="en-i">See how long your sentences are.</span><span class="zh-i">看看你的句子有多长。</span></h1>
     <p class="lede"><span class="en-i">Paste a draft to see a sentence-length profile, the longest sentences, and two classic readability scores for English. Use it to find sentences a reader may need to read twice. It is a writing aid, not a judgement about the writer.</span><span class="zh-i">粘贴一份草稿，查看句子长度概况、最长的句子，以及两个经典的英文易读性分数。可以用它找出读者可能要读两遍的句子。这是写作辅助工具，不是对作者的评判。</span></p>
-    <div class="chips"><span class="hchip"><i></i><span class="en-i">Runs in your browser</span><span class="zh-i">在浏览器里运行</span></span><span class="hchip"><i></i><span class="en-i">No network requests</span><span class="zh-i">不发送任何网络请求</span></span></div>
+    <div class="chips"><span class="hchip"><i></i><span class="en-i">Runs in your browser</span><span class="zh-i">在浏览器里运行</span></span><span class="hchip"><i></i><span class="en-i">Your text is not sent anywhere</span><span class="zh-i">你的文本不会被发送到任何地方</span></span></div>
   </section>
 
   <section id="input-panel" class="panel">
@@ -87,7 +89,7 @@ textarea{min-height:240px;resize:vertical}
           <p data-i18n="dropSub">or click to choose one. The file is read in your browser.</p>
           <input type="file" id="file-input" accept=".txt,.docx,text/plain" class="hidden">
         </div>
-        <div class="notice" style="margin-top:16px" data-i18n="aboutBox">This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser: this page makes no network requests.</div>
+        <div class="notice" style="margin-top:16px" data-i18n="aboutBox">This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser and is not sent anywhere. Adding a .docx file only loads a file reader from this site; the file itself is not uploaded.</div>
       </div>
     </div>
   </section>
@@ -114,7 +116,7 @@ textarea{min-height:240px;resize:vertical}
     <div class="opt-row no-print"><button class="btn" type="button" onclick="window.print()" data-i18n="printBtn">Print</button></div>
   </section>
 </div>
-<footer class="tool-foot"><span>ALETHEIA V1.9.10 · <span class="en-i">Evidence, never a verdict.</span><span class="zh-i">只给证据，不下结论。</span></span><span><a href="index.html#tools"><span class="en-i">All tools</span><span class="zh-i">全部工具</span></a> · <a href="similarity.html"><span class="en-i">Similarity Check</span><span class="zh-i">相似度检查</span></a> · <a href="process.html"><span class="en-i">Writing Process</span><span class="zh-i">写作过程</span></a> · <a href="references.html"><span class="en-i">Reference Check</span><span class="zh-i">参考文献核查</span></a> · <a href="readability.html"><span class="en-i">Readability Profile</span><span class="zh-i">易读性概况</span></a></span></footer>
+<footer class="tool-foot"><span>ALETHEIA V1.9.11 · <span class="en-i">Evidence, never a verdict.</span><span class="zh-i">只给证据，不下结论。</span></span><span><a href="index.html#tools"><span class="en-i">All tools</span><span class="zh-i">全部工具</span></a> · <a href="similarity.html"><span class="en-i">Similarity Check</span><span class="zh-i">相似度检查</span></a> · <a href="process.html"><span class="en-i">Writing Process</span><span class="zh-i">写作过程</span></a> · <a href="references.html"><span class="en-i">Reference Check</span><span class="zh-i">参考文献核查</span></a> · <a href="readability.html"><span class="en-i">Readability Profile</span><span class="zh-i">易读性概况</span></a></span></footer>
 
 <script src="readtext.js"></script>
 <script>
@@ -141,11 +143,15 @@ textarea{min-height:240px;resize:vertical}
       fileTitle: 'Or add a file',
       dropTitle: 'Drop a .txt or .docx file here',
       dropSub: 'or click to choose one. The file is read in your browser.',
-      aboutBox: 'This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser: this page makes no network requests.',
+      aboutBox: 'This is a writing aid. It does not detect AI writing and is not part of the ALETHEIA score. Readability formulas only count sentence length and (estimated) syllables; they cannot judge clarity, accuracy, or whether a text suits its readers. Your text stays in your browser and is not sent anywhere. Adding a .docx file only loads a file reader from this site; the file itself is not uploaded.',
       emptyMsg: 'Paste some text or add a file first.',
       noSentences: 'No sentences found in this text.',
       fileType: 'Only .txt and .docx files are supported.',
       fileErr: 'Could not read this file: {e}',
+      fileLoad: 'The .docx reader could not be loaded. Check your connection and try again, or paste the text.',
+      fileDamaged: 'Could not read this file: it is not a valid .docx file, or it is damaged. Try opening it in Word and saving it again, or paste the text.',
+      fileOle: 'This looks like a password-protected or old-format Word file. Remove the password or save it as .docx in Word, then try again.',
+      fileEmpty: 'No text was found in this file.',
       fileLoaded: 'File loaded. Press Analyse.',
       reading: 'Reading the file…',
       ready: 'Profile ready: {n} sentences.',
@@ -210,11 +216,15 @@ textarea{min-height:240px;resize:vertical}
       fileTitle: '或者添加文件',
       dropTitle: '把 .txt 或 .docx 文件拖到这里',
       dropSub: '或点击选择文件。文件只在你的浏览器里读取。',
-      aboutBox: '这是写作辅助工具。它不检测 AI 写作，也不计入 ALETHEIA 的分数。易读性公式只统计句子长度和（估算的）音节数，无法判断文字是否清楚、准确，或是否适合读者。你的文本留在浏览器里：这个页面不发送任何网络请求。',
+      aboutBox: '这是写作辅助工具。它不检测 AI 写作，也不计入 ALETHEIA 的分数。易读性公式只统计句子长度和（估算的）音节数，无法判断文字是否清楚、准确，或是否适合读者。你的文本留在浏览器里，不会被发送到任何地方。添加 .docx 文件时，页面只会从本站加载一个文件读取程序，文件本身不会被上传。',
       emptyMsg: '请先粘贴文本或添加文件。',
       noSentences: '这段文本里没有找到句子。',
       fileType: '只支持 .txt 和 .docx 文件。',
       fileErr: '无法读取这个文件：{e}',
+      fileLoad: '无法加载 .docx 读取程序。请检查网络连接后重试，或直接粘贴文字。',
+      fileDamaged: '无法读取这个文件：它不是有效的 .docx 文件，或已经损坏。请在 Word 中打开并重新保存，或直接粘贴文字。',
+      fileOle: '这看起来是设有密码的 Word 文件或旧格式的 Word 文件。请在 Word 中取消密码或另存为 .docx，然后重试。',
+      fileEmpty: '这个文件中没有找到文字。',
       fileLoaded: '文件已载入。请点击“分析”。',
       reading: '正在读取文件……',
       ready: '概况已生成：共 {n} 句。',
@@ -315,14 +325,13 @@ textarea{min-height:240px;resize:vertical}
     svg.setAttribute('aria-label', t('histAria', { u, list: p.hist.map(h => label(h) + ': ' + h.count).join(', ') }));
     const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
     const defs = document.createElementNS(NS, 'defs');
-    defs.innerHTML = '<pattern id="rdHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill:var(--warn)"/><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--card)" stroke-width="2.4" opacity=".6"/></pattern>';
+    defs.innerHTML = '<pattern id="rdHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hb" width="6" height="6"/><line class="hl" x1="0" y1="0" x2="0" y2="6"/></pattern>';
     svg.appendChild(defs);
     mk('line', { x1: L, y1: H - Bm, x2: W - R, y2: H - Bm, class: 'ax' });
     p.hist.forEach((h, i) => {
       const bh = Math.round((H - Bm - T) * h.count / max), x = L + i * bw + 4, y = H - Bm - bh;
       const over = h.to == null ? h.from > p.limit : h.to > p.limit;
       const r = mk('rect', { x, y, width: Math.max(2, bw - 8), height: Math.max(h.count ? 2 : 0, bh), rx: 3, class: 'bar' + (over ? ' over' : '') });
-      if (over) r.style.fill = 'url(#rdHatch)';
       mk('text', { x: x + (bw - 8) / 2, y: y - 4, 'text-anchor': 'middle' }, String(h.count));
       mk('text', { x: x + (bw - 8) / 2, y: H - Bm + 15, 'text-anchor': 'middle' }, label(h));
     });
@@ -389,7 +398,7 @@ textarea{min-height:240px;resize:vertical}
   function loadMammoth() {
     if (window.mammoth) return Promise.resolve();
     if (!mammothLoading) mammothLoading = new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = 'mammoth.browser.min.js'; s.onload = res; s.onerror = () => rej(new Error('mammoth.browser.min.js'));
+      const s = document.createElement('script'); s.src = 'mammoth.browser.min.js'; s.onload = res; s.onerror = () => rej(Object.assign(new Error('mammoth.browser.min.js'), { loadFail: true }));
       document.head.appendChild(s);
     });
     return mammothLoading;
@@ -398,8 +407,13 @@ textarea{min-height:240px;resize:vertical}
     const name = (file.name || '').toLowerCase();
     if (name.endsWith('.txt') || file.type === 'text/plain') return await file.text();
     if (name.endsWith('.docx')) {
+      const buf = await file.arrayBuffer(), h = new Uint8Array(buf.slice(0, 4));
+      // password-protected .docx and old .doc files are OLE compound files (D0 CF 11 E0), not ZIP archives
+      if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) throw Object.assign(new Error('ole'), { ole: true });
       await loadMammoth();
-      const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      let r;
+      try { r = await window.mammoth.extractRawText({ arrayBuffer: buf }); }
+      catch (e) { console.warn('docx', e); throw Object.assign(new Error('damaged'), { damaged: true }); } // the library's own message is technical and English-only
       return r.value || '';
     }
     throw Object.assign(new Error('type'), { badType: true });
@@ -408,10 +422,11 @@ textarea{min-height:240px;resize:vertical}
     if (!file) return;
     setStatus(t('reading'));
     try {
-      $('rd-text').value = await readFile(file);
-      updateUnit(); setStatus(t('fileLoaded'));
+      const txt = await readFile(file);
+      $('rd-text').value = txt;
+      updateUnit(); setStatus(txt.trim() ? t('fileLoaded') : t('fileEmpty'));
     } catch (e) {
-      setStatus(e && e.badType ? t('fileType') : t('fileErr', { e: (e && e.message) || String(e) }));
+      setStatus(e && e.badType ? t('fileType') : e && e.ole ? t('fileOle') : e && e.damaged ? t('fileDamaged') : e && e.loadFail ? t('fileLoad') : t('fileErr', { e: (e && e.message) || String(e) }));
     }
   }
 

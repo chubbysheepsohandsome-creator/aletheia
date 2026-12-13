@@ -21,7 +21,7 @@ Every Sunday evening (Brisbane) while the owner is away (30 Nov 2026 – 22 Jan 
 - Changelog entry (EN and ZH, newest first) in index.html: what changed this week in plain words, "Detector unchanged: models and thresholds are the same as V1.9.7", and known limits. No accuracy numbers.
 
 ## 3. Gates (all required)
-1. `python3 autopilot/qa/run_qa.py . --expect-version X` → ALL PASS. Also compare the detector % lines with last release's QA (logged): they must be identical (detector unchanged).
+1. `python3 autopilot/qa/run_qa.py . --expect-version X` → ALL PASS. Since 2026-12-11 the check "detector snapshot unchanged" compares the detector's numbers for the QA texts with `autopilot/qa/snapshot.json` (headline %, whole-document score, interval, second opinion, style, wording, highlight counts, old models); it must PASS. Never run `--update-snapshot` in a release: the detector is frozen while the owner is away.
 2. Independent review: spawn a general-purpose subagent (read-only) with the diff, the changelog and the hard limits from the daily skill. It must check correctness, XSS, privacy (no new third-party requests), honest wording, Chinese quality, protected files. Fix everything it ranks medium or above, re-run QA. If a high finding cannot be fixed tonight: revert that feature from the candidate (or skip the release) and log it.
 3. Live relay smoke test is optional and at most 1 call.
 
