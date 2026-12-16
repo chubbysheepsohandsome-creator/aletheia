@@ -2,7 +2,7 @@
 // The 1998 Lancet DOI is used only as a well-known DOI shape with brackets inside it (no network call is made).
 // Run: node autopilot/qa/test_refparse.js [site_dir]
 const path = require("path"), assert = require("assert");
-const { parseEntry } = require(path.resolve(process.argv[2] || ".", "refparse.js"));
+const { parseEntry, cleanTitle, cleanVenue } = require(path.resolve(process.argv[2] || ".", "refparse.js"));
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok " + name); };
 
 t("APA entry: DOI, URL, year, surname, title, venue", () => {
@@ -59,6 +59,49 @@ t("no year: still returns a title and no crash on odd input", () => {
 });
 t("years outside 1900-2099 are not taken (page numbers, volumes)", () => {
   assert.strictEqual(parseEntry("Old, B. A study of 1850 maps. Journal, 1234, 5-6.").year, null);
+});
+
+// Added 2026-12-16: title / venue / URL cleanup (quirks found by the 2026-12-09 tests).
+const SN = "A tidy study of garden snails";
+t("a removed link leaves no '(see', '(available at', '[' or trailing comma in the title", () => {
+  for (const raw of [
+    "Lee, K. (2020a). A tidy study of garden snails (see https://doi.org/10.5555/abc).",
+    "Lee, K. (2020). A tidy study of garden snails (available at https://example.org/snails).",
+    "Lee, K. (2020). A tidy study of garden snails [https://doi.org/10.5555/abc]",
+    "Lee, K. 2020. A tidy study of garden snails, https://doi.org/10.5555/abc",
+    "Lee, K. (2020). A tidy study of garden snails (doi:10.5555/abc)."]) assert.strictEqual(parseEntry(raw).title, SN, raw);
+});
+t("'Retrieved from' / 'Available at: … (Accessed …)' are not part of the title or venue", () => {
+  for (const raw of [
+    "Lee, K. (2020). A tidy study of garden snails. Retrieved from https://example.org/snails",
+    "Lee, K. (2020). A tidy study of garden snails. Available at: https://example.org/snails (Accessed: 3 May 2024)."]) {
+    const r = parseEntry(raw); assert.strictEqual(r.title, SN, raw); assert.strictEqual(r.venue, "", raw);
+  }
+});
+t("venue is never a link fragment ('https://doi', 'doi:10')", () => {
+  assert.strictEqual(parseEntry("Lee, K. (2020). A tidy study of garden snails. https://doi.org/10.5555/abc").venue, "");
+  assert.strictEqual(parseEntry("Brown, A. (2018). Rainfall in towns: a synthetic note (doi:10.5555/rain).").venue, "");
+  for (const v of ["https://doi", "www.example", "doi:10", "Retrieved from https://x", "(see", "Available at"]) assert.strictEqual(cleanVenue(v), "", v);
+  assert.strictEqual(cleanVenue("Journal of Synthetic Tests"), "Journal of Synthetic Tests");
+});
+t("APA description in square brackets is dropped from the title; the publisher becomes the venue", () => {
+  const r = parseEntry("Lee, K. (2020). A tidy study of garden snails [Report]. Synthetic Press. https://example.org/x");
+  assert.strictEqual(r.title, SN); assert.strictEqual(r.venue, "Synthetic Press");
+  assert.strictEqual(cleanTitle("Rivers and towns [Doctoral dissertation, Synthetic University]"), "Rivers and towns");
+});
+t("a closed bracket inside a title is kept; a short title is not emptied", () => {
+  assert.strictEqual(cleanTitle("Snails (Helix aspersa) in school gardens"), "Snails (Helix aspersa) in school gardens");
+  assert.strictEqual(cleanTitle("Garden snails (Helix aspersa)"), "Garden snails (Helix aspersa)");
+  assert.strictEqual(cleanTitle("Snails [Report]"), "Snails [Report]");
+});
+t("a link written as [https://…] does not keep the closing square bracket", () => {
+  assert.strictEqual(parseEntry("Lee, K. (2020). Snails [https://doi.org/10.5555/abc]").url, "https://doi.org/10.5555/abc");
+  assert.strictEqual(parseEntry("Lee, K. (2020). Snails. https://example.org/a[1]").url, "https://example.org/a[1]");
+});
+t("existing APA / Harvard / MLA results are unchanged by the cleanup", () => {
+  const r = parseEntry("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted");
+  assert.strictEqual(r.title, "Coffee intake and lunar sleep cycles in adults"); assert.strictEqual(r.venue, "Journal of Synthetic Tests");
+  assert.strictEqual(parseEntry("García-López, M. \"Rain gardens and the shape of small streets.\" Synthetic Review, vol. 3, 2021, pp. 4-9.").venue, "Synthetic Review");
 });
 
 console.log("ALL " + n + " refparse tests passed");

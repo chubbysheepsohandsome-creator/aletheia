@@ -629,7 +629,8 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
           return { entry, status: 'close', sim, match: cand, diffs };
         }
         // The DOI exists but its record has a different title: keep the record so the reader can compare (doiMismatch).
-        return { entry, status: 'close', sim, match: cand, diffs: [{ k: 'doiTitle' }], doiMismatch: true };
+        // Year and author differences are listed too (display only; the status stays 'close').
+        return { entry, status: 'close', sim, match: cand, diffs: [{ k: 'doiTitle' }].concat(diffs), doiMismatch: true };
         }
         // DOI not registered in Crossref: fall through to the bibliographic search below.
       } catch (err) {
@@ -1029,13 +1030,16 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       const nHtml = (r.doiMismatch ? `<br><span class="dm">${escHtml(t('doiBadge'))}: ${escHtml(t('doiNote'))}</span>` : '')
         + (lvl ? `<br><span class="rn">${escHtml(levelLabel(lvl))}: ${escHtml(RN.describe(m.notices))}</span>`
           : dLvl ? `<br><span class="dm">${escHtml(t('rnDoiBadge'))} (${escHtml(levelLabel(dLvl))}): ${escHtml(RN.describe(m.notices))}</span>` : '');
-      return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}${nHtml}</td></tr>`;
+      // Same "Differs:" line as on the page (added 2026-12-16), so the saved report shows year / author / title differences too.
+      const dTxt = (m && r.diffs && r.diffs.length) ? r.diffs.map(diffText).filter(Boolean).join(t('listSep')) : '';
+      const dHtml = dTxt ? `<br><span class="df">${escHtml(t('diffPrefix') + dTxt)}</span>` : '';
+      return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}${dHtml}${nHtml}</td></tr>`;
     }).join('');
 
     const doc = `<!doctype html><html><head><meta charset="utf-8"><title>ALETHEIA Reference Verification</title>
 <style>body{font-family:system-ui,sans-serif;background:#101114;color:#F2F0E9;max-width:1050px;margin:24px auto;padding:0 16px;line-height:1.55}
 h1{color:#C9B98D}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}th,td{border:1px solid #333;padding:8px;text-align:left;vertical-align:top}
-.note{border-left:3px solid #B99A5B;padding:8px 12px;background:#181A20;color:#B9B6AC}.rn{color:#e88c7b}.dm{color:#e2c675}</style></head><body>
+.note{border-left:3px solid #B99A5B;padding:8px 12px;background:#181A20;color:#B9B6AC}.rn{color:#e88c7b}.dm{color:#e2c675}.df{color:#e2c675;font-size:12px}</style></head><body>
 <h1>ALETHEIA — ${escHtml(t('pageTitle'))}</h1><p class="note">${escHtml(t('cautionBox'))}</p>${results.some(r => noticeLevel(r)) ? `<p class="note">${escHtml(t('rnSummary', { n: results.filter(r => noticeLevel(r)).length }))}</p>` : ''}${results.some(r => doiNoticeLevel(r)) ? `<p class="note">${escHtml(t('rnDoiSummary', { n: results.filter(r => doiNoticeLevel(r)).length }))}</p>` : ''}
 <table><tr><th>#</th><th>Status</th><th>Submitted Reference</th><th>Matched Record</th></tr>${rows}</table></body></html>`;
     const a = document.createElement('a');

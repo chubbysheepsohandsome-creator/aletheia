@@ -76,6 +76,10 @@ CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and
 # two references whose DOI resolves to a record with a different title (one of those records lists a retraction notice)
 REFS_DOI = ("Taylor, R. (2017). School gardens and reading scores in rural towns. Journal of Synthetic Tests, 3, 5-9. https://doi.org/10.5555/rn.other\n\n"
             "Lee, K. (2020). Weekend sleep and maths homework in teenagers. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean")
+# added 2026-12-16: a DOI-mismatch reference whose year and first author also differ from the DOI's record (rn.eoc: Brown 2018),
+# and a reference whose "(available at <DOI link>)" used to leave "(available at" in the parsed title (rn.clean: same title -> Record found)
+REFS_DIFF = ("Garcia, P. (2011). Ocean noise and the hearing of reef fish. Journal of Synthetic Tests, 9, 1-5. https://doi.org/10.5555/rn.eoc\n\n"
+             "Lee, K. (2020). A tidy study of garden snails (available at https://doi.org/10.5555/rn.clean).")
 OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
 REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
         "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
@@ -392,6 +396,26 @@ with sync_playwright() as p:
                       and "DOI 指向其他标题" in stats and "撤稿或关注声明" not in stats and "有 1 条参考文献" in summ and not eng)
             check(f"reference check {lang} DOI points to a different title", ok, f"doi={db}, soft={sb}, rn={rb}, box={soft}, stats={stats[-60:]!r}")
         except Exception as e: check(f"reference check {lang} DOI points to a different title", False, str(e)[:160])
+    # 3b3. (added 2026-12-16) DOI-mismatch records also list year / author differences (display only, status unchanged);
+    # a link inside "(available at …)" no longer stays in the parsed title, so the entry is a full match; the HTML report repeats "Differs:"
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS_DIFF); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); n = cards.count(); txt = [cards.nth(i).inner_text() for i in range(n)]
+            db = [cards.nth(i).locator(".doi-badge").count() for i in range(n)]
+            if lang == "en":
+                ok = (n == 2 and db == [1, 0] and "the DOI belongs to a record with a different title" in txt[0] and "year (2011 vs 2018)" in txt[0]
+                      and "author (garcia)" in txt[0] and "Record found" in txt[1] and "Differs" not in txt[1])
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-html")
+                hp = os.path.join(A.out, "references_diff.html"); d.value.save_as(hp); html = open(hp, encoding="utf-8").read()
+                check("reference check HTML report lists differences", html.count('class="df"') == 1 and "year (2011 vs 2018)" in html and "author (garcia)" in html, str(html.count('class="df"')))
+            else:
+                ok = (n == 2 and db == [1, 0] and "年份（2011 与 2018）" in txt[0] and "作者（garcia）" in txt[0] and "差异项" not in txt[1]
+                      and not any(w in txt[0] for w in ["Differs", "year (", "author ("]))
+            check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", ok, " | ".join(x[-120:].replace("\n", " ") for x in txt)[:240])
+        except Exception as e: check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", False, str(e)[:160])
     m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")
     m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
     check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
