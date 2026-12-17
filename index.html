@@ -245,6 +245,8 @@ textarea#input::placeholder{color:var(--fg-3)}
 .covpct{font:600 40px/1 var(--serif);min-width:96px}
 .s.strong{background:var(--hl-strong)} .s.moderate{background:var(--hl-moderate)} .showhuman .s.human{background:var(--hl-human)}
 .s:hover,.s.sel{outline:1px solid var(--accent);outline-offset:2px}
+.s:focus{outline:none}.s:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}.kbhint{margin-top:-4px}
+@media (forced-colors:active){.s:focus-visible{outline-color:Highlight}}
 .modelbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-4px 0 18px;padding:10px 14px;background:var(--bg-3);border-radius:14px}
 .modelbar .mb-l{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
 .mb-seg{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}
@@ -781,9 +783,9 @@ table.evt td,table.sig td{vertical-align:top}
         <div class="panel sec" id="deepPanel" style="display:none"></div>
         <aside class="panel summary sec" id="summary"></aside>
         <div>
-          <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p>
+          <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p><p class="sub kbhint" id="docKbHint"><span class="en-i">Keyboard: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below, and Escape to close them.</span><span class="zh-i">键盘：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在下方显示详情，按 Esc 关闭。</span></p>
             <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i><b class="lgmk" aria-hidden="true">▲</b>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i><b class="lgmk" aria-hidden="true">△</b>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i><b class="lgmk" aria-hidden="true">○</b>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><span id="lgSeg" hidden><i class="lgline" aria-hidden="true"></i><em class="en-i">AI-like segment (solid underline)</em><em class="zh-i">AI 式片段（实线下划线）</em></span><span id="lgLead" hidden><i class="lgline lead" aria-hidden="true"></i><em class="en-i">Screening lead (dashed underline)</em><em class="zh-i">筛查线索（虚线下划线）</em></span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
-            <div class="doc" id="doc"></div><div class="detail" id="detail"></div></div>
+            <div class="doc" id="doc"></div><div class="detail" id="detail" role="region" aria-live="polite" aria-label="Sentence details"></div></div>
           <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2>Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p>
             <div class="pbars" id="pbars"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
           <div class="panel sec"><p class="sec-k">05 · Evidence</p><h2>Evidence</h2><p class="sub">The first row is the trained model that decides the result; the others are the interpretable signals it is built on.</p><div class="tscroll"><table class="ev" id="ev"></table></div></div>
@@ -2611,13 +2613,50 @@ function bindSentences(r){
     tip.style.left = x + "px"; tip.style.top = (y + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 12 : y) + "px";
   };
   $("#doc").onmouseleave = () => tip.style.display = "none";
-  $("#doc").onclick = (e) => {
-    const el = e.target.closest(".s"); if (!el) return;
+  const openDetail = (el) => {
     $$("#doc .s.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel");
     const d = $("#detail"); d.style.display = "block"; d.innerHTML = `<div style="font-family:var(--serif);margin-bottom:6px">“${esc(r.sentences[+el.dataset.i].text)}”</div>` + sentenceExplain(r.sentences[+el.dataset.i]);
   };
+  $("#doc").onclick = (e) => {
+    const el = e.target.closest(".s"); if (!el) return;
+    openDetail(el); if (el.hasAttribute("tabindex")) kbRove(el);
+  };
+  // 2026-12-17: keyboard access to sentence details (display only; no scoring change). One Tab stop inside the
+  // document (roving tabindex over the highlighted sentences, or every sentence when none is highlighted);
+  // arrows / Home / End move, Enter or Space shows the details below (#detail is a polite live region), Escape closes.
+  $("#doc").onkeydown = (e) => {
+    const el = e.target.closest && e.target.closest(".s[tabindex]"); if (!el) return;
+    const L = kbList(), i = L.indexOf(el);
+    let j = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") j = Math.min(L.length - 1, i + 1);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = Math.max(0, i - 1);
+    else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = L.length - 1;
+    else if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); openDetail(el); return; }
+    else if (e.key === "Escape") { const d = $("#detail"); if (d.style.display === "block") { e.preventDefault(); d.style.display = "none"; d.innerHTML = ""; $$("#doc .s.sel").forEach(x => x.classList.remove("sel")); } return; }
+    else return;
+    e.preventDefault();
+    if (j >= 0 && L[j]) { kbRove(L[j]); L[j].focus(); }
+  };
+  kbSetup();
 }
-$("#showHuman").addEventListener("change", e => $("#doc").classList.toggle("showhuman", e.target.checked));
+// Which sentences take part in keyboard navigation: those shown as highlighted (strong, moderate, AI-like segment
+// or lead, human-like only while "Show human-like" is on). With none highlighted, every sentence, so the details stay reachable.
+function kbList(){
+  const all = $$("#doc .s"), hu = $("#doc").classList.contains("showhuman");
+  const hl = all.filter(x => x.matches(".strong,.moderate,.segai") || (hu && x.matches(".human")));
+  return hl.length ? hl : all;
+}
+function kbRove(el){ $$("#doc .s[tabindex]").forEach(x => x.setAttribute("tabindex", x === el ? "0" : "-1")); }
+function kbSetup(){
+  const doc = $("#doc"), cur = doc.querySelector('.s[tabindex="0"]'), L = kbList();
+  $$("#doc .s[tabindex]").forEach(x => { x.removeAttribute("tabindex"); x.removeAttribute("role"); x.removeAttribute("aria-controls"); });
+  L.forEach(x => { x.setAttribute("tabindex", "-1"); x.setAttribute("role", "button"); x.setAttribute("aria-controls", "detail"); });
+  const first = L.includes(cur) ? cur : L[0];
+  if (first) first.setAttribute("tabindex", "0");
+  const h = $("#docKbHint"); if (h) h.hidden = !L.length;
+}
+$("#showHuman").addEventListener("change", e => { $("#doc").classList.toggle("showhuman", e.target.checked); kbSetup(); });
 
 // ---------- Report export ----------
 function reportText(r){
@@ -2652,7 +2691,7 @@ function downloadReportEn(r){
   const html = `<!DOCTYPE html><html data-theme="${document.documentElement.dataset.theme}"><head><meta charset="utf-8"><title>ALETHEIA report</title><style>${css} body{padding:30px} .s{cursor:default}</style></head><body class="wrap">
   <h1 style="font-family:var(--serif)">ALETHEIA Detect report</h1>
   <div class="card panel">${$("#deepPanel").innerHTML.replace(/<div id="pdfBox"[\s\S]*$/, "")}</div><div class="res-grid"><aside class="card summary" style="position:static">${$("#summary").innerHTML.replace(/<div class="actions">[\s\S]*?<\/div>\s*<div class="count" id="copyMsg"[^>]*><\/div>/, "")}</aside>
-  <div><div class="card panel"><h2>Highlighted document</h2><div class="doc" style="max-height:none">${$("#doc").innerHTML}</div></div>
+  <div><div class="card panel"><h2>Highlighted document</h2><div class="doc" style="max-height:none">${$("#doc").innerHTML.replace(/ (?:tabindex|role|aria-controls)="[^"]*"/g, "")}</div></div>
   <div class="card panel"><h2>Evidence</h2><table class="ev">${$("#ev").innerHTML}</table></div>
   <div class="disclaimer">A detector score is not proof of who wrote a document. Do not use it as the sole basis for any decision.</div></div></div></body></html>`;
   const a = document.createElement("a");
@@ -2842,7 +2881,7 @@ var ZH = {
 "Open email to send":"打开邮件发送","Copy instead":"改为复制","Date":"日期","Source":"来源","Words":"词数","AI-like prose":"AI 式正文","Assessment":"评估","Pasted text":"粘贴的文字","Clear history":"清空历史",
 "Create account":"注册","Sign out":"退出登录","Your account":"你的账号","Name":"名字","Email":"邮箱","Password":"密码","Close":"关闭","Account":"账号"
 };
-var ZH_ATTR = {"Account":"账号","Detection level":"检测档位","Paste the text you want to examine…":"粘贴你想检查的文字…","Switch light or dark theme":"切换深色/浅色","Switch theme":"切换主题","Load a sample":"载入示例","Remove file":"移除文件","Analysis depth":"分析深度","Input method":"输入方式","ALETHEIA home":"ALETHEIA 首页","Donate this article":"捐献这篇文章","Formula lines are shown but not scored":"公式行只显示、不计分","Optional comment (please don't paste your text here)":"可选备注（请不要在这里粘贴你的文字）"};
+var ZH_ATTR = {"Account":"账号","Detection level":"检测档位","Paste the text you want to examine…":"粘贴你想检查的文字…","Switch light or dark theme":"切换深色/浅色","Switch theme":"切换主题","Load a sample":"载入示例","Remove file":"移除文件","Analysis depth":"分析深度","Input method":"输入方式","ALETHEIA home":"ALETHEIA 首页","Donate this article":"捐献这篇文章","Formula lines are shown but not scored":"公式行只显示、不计分","Optional comment (please don't paste your text here)":"可选备注（请不要在这里粘贴你的文字）","Sentence details":"句子详情"};
 var ZH2 = {
 "01 · Result":"01 · 结果","Insufficient evidence":"证据不足","Unsupported language":"不支持的语言","Not enough prose to assess":"可评估的正文不够","This text can't be assessed yet":"暂时无法评估这段文字",
 "Demo samples were written for this demonstration. They show how the report works and don't measure accuracy.":"示例文字是为演示编写的，只用来展示报告的样子，不代表准确率。",

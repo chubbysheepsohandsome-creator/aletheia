@@ -174,7 +174,13 @@ with sync_playwright() as p:
         OBS.update({"sample_essay strong": hd["ns"], "sample_essay moderate": hd["nm"], "sample_essay human-like": hd["nh"], "sample_essay segment sentences": hd["nsg"], "sample_essay leads": hd["nld"]})
         okseg = hd["nsg"] > 0 and hd["bS"] == "solid" and "In a highlighted AI-like segment" in hd["lSeg"] and hd["lgSeg"] and hd["lgLead"] == (hd["nld"] > 0) and (hd["nld"] == 0 or hd["bL"] == "dashed") and hd["copy"] == "none"
         check("highlights: AI-like segments solid underline + sr label, legend matches", okseg, f"segai={hd['nsg']}({hd['bS']}) leads={hd['nld']}({hd['bL']}) legend={hd['lgSeg']}/{hd['lgLead']} label={hd['lSeg'][:45]!r} copy={hd['copy']}")
-        hoff = (hd["mH"], hd["lH"]); pg.check("#showHuman"); hon = pg.evaluate(HL); pg.uncheck("#showHuman")
+        RV = "() => document.querySelectorAll('#doc .s[tabindex]').length"
+        # a synthetic human-like sentence outside any segment (in sample_essay every human-like sentence is also in a segment)
+        pg.evaluate("() => { const p = document.createElement('p'); p.id = 'qaHuP'; p.innerHTML = '<span class=\"s human\" data-i=\"0\" id=qaHu>Synthetic.</span>'; document.getElementById('doc').appendChild(p); }")
+        HU = "() => document.getElementById('qaHu').getAttribute('tabindex')"
+        hoff = (hd["mH"], hd["lH"]); rvoff = pg.evaluate(RV); pg.check("#showHuman"); hon = pg.evaluate(HL); rvon = pg.evaluate(RV); huon = pg.evaluate(HU); pg.uncheck("#showHuman")
+        huoff = pg.evaluate(HU); rvback = pg.evaluate(RV); pg.evaluate("() => document.getElementById('qaHuP').remove()")
+        check("keyboard: human-like sentences join the keyboard list only while shown", rvoff == hd["nsg"] + hd["nld"] and rvon == rvoff + 1 and huon == "-1" and huoff is None and rvback == rvoff, f"off={rvoff} on={rvon} synthetic on={huon} off={huoff}")
         check("highlights: human-like marker and label only while shown", hd["nh"] > 0 and hoff[0] == "none" and "Human-like" not in hoff[1] and "○" in hon["mH"] and hon["lH"].startswith("Human-like signals"), f"human={hd['nh']} off={hoff} on={(hon['mH'], hon['lH'][:30])}")
         h2 = page(); h2.goto(B + "index.html#detect"); h2.wait_for_timeout(1000)
         h2.select_option("#sample", "ai"); h2.wait_for_timeout(300); h2.click("#go")
@@ -183,6 +189,40 @@ with sync_playwright() as p:
         fingerprint(re.sub(r"\s+", " ", h2.text_content("#deepPanel") or ""), "demo ai sample"); OBS.update({"demo ai sample strong": h3["ns"], "demo ai sample moderate": h3["nm"]})
         okh = h3["ns"] + h3["nm"] > 0 and h3["labelled"] == h3["ns"] + h3["nm"] and (h3["ns"] == 0 or ("▲" in h3["mS"] and h3["lS"].startswith("Strong AI-like signals: "))) and (h3["nm"] == 0 or ("△" in h3["mM"] and h3["lM"].startswith("Moderate AI-like signals: ")))
         check("highlights: shape marker and sr label on every strong/moderate sentence", okh, f"strong={h3['ns']} moderate={h3['nm']} labelled={h3['labelled']} marker={h3['mS']!r}/{h3['mM']!r} label={h3['lS'][:30]!r}")
+        # 1d. keyboard access to sentence details (2026-12-17): one Tab stop, arrows/Home/End, Enter shows #detail, Escape closes
+        try:
+            KB = """() => { const ae = document.activeElement, all = [...document.querySelectorAll('#doc .s')], hu = document.getElementById('doc').classList.contains('showhuman');
+                const want = all.filter(x => x.matches('.strong,.moderate,.segai') || (hu && x.matches('.human'))), rov = [...document.querySelectorAll('#doc .s[tabindex]')];
+                const d = document.getElementById('detail');
+                return { want: want.length, rov: rov.length, zero: document.querySelectorAll('#doc .s[tabindex="0"]').length, idx: rov.indexOf(ae), onS: !!(ae && ae.matches && ae.matches('#doc .s')),
+                  role: rov[0] ? rov[0].getAttribute('role') : '', same: want.every((x, i) => rov[i] === x), det: getComputedStyle(d).display, live: d.getAttribute('aria-live'), drole: d.getAttribute('role'),
+                  dtxt: d.textContent.slice(0, 200), atxt: ae && ae.dataset && ae.dataset.i != null ? (() => { const c = ae.cloneNode(true); c.querySelectorAll('.sr-only').forEach(x => x.remove()); return c.textContent.trim(); })() : '', sel: ae && ae.classList ? ae.classList.contains('sel') : false, focVis: ae && ae.matches ? ae.matches(':focus-visible') : false }; }"""
+            h2.focus("#showHuman"); h2.keyboard.press("Tab"); h2.wait_for_timeout(100); k0 = h2.evaluate(KB)
+            h2.keyboard.press("ArrowDown"); h2.wait_for_timeout(60); k1 = h2.evaluate(KB)
+            h2.keyboard.press("End"); h2.wait_for_timeout(60); k2 = h2.evaluate(KB)
+            h2.keyboard.press("Home"); h2.wait_for_timeout(60); h2.keyboard.press("ArrowLeft"); h2.wait_for_timeout(60); k3 = h2.evaluate(KB)
+            h2.keyboard.press("ArrowRight"); h2.keyboard.press("Enter"); h2.wait_for_timeout(100); k4 = h2.evaluate(KB)
+            h2.keyboard.press("Escape"); h2.wait_for_timeout(80); k5 = h2.evaluate(KB)
+            okk = (k0["want"] > 1 and k0["rov"] == k0["want"] and k0["same"] and k0["zero"] == 1 and k0["onS"] and k0["idx"] == 0 and k0["role"] == "button" and k0["focVis"]
+                   and k1["idx"] == 1 and k1["zero"] == 1 and k2["idx"] == k0["want"] - 1 and k3["idx"] == 0
+                   and k4["idx"] == 1 and k4["det"] == "block" and k4["live"] == "polite" and k4["drole"] == "region" and k4["sel"] and len(k4["atxt"]) > 5 and k4["atxt"][:40] in k4["dtxt"]
+                   and k5["det"] == "none" and not k5["sel"] and k5["idx"] == 1)
+            check("keyboard: sentence details reachable (Tab, arrows, Home/End, Enter, Escape)", okk, f"n={k0['want']} rov={k0['rov']} zero={k0['zero']} idx={[k['idx'] for k in (k0, k1, k2, k3, k4, k5)]} det={k4['det']}/{k5['det']} live={k4['live']}")
+            # human-like joins the keyboard list only while shown; a mouse click moves the Tab stop
+            h2.check("#showHuman"); h2.wait_for_timeout(60); kh = h2.evaluate(KB); h2.uncheck("#showHuman"); h2.wait_for_timeout(60); kh2 = h2.evaluate(KB)
+            h2.click("#doc .s[tabindex] >> nth=-1"); h2.wait_for_timeout(60)
+            kc = h2.evaluate("() => { const r = [...document.querySelectorAll('#doc .s[tabindex]')]; return [r.findIndex(x => x.getAttribute('tabindex') === '0'), r.length, document.querySelectorAll('#doc .s[tabindex=\"0\"]').length]; }")
+            with h2.expect_download() as dl: h2.click("#dlRep")
+            rep = open(dl.value.path(), encoding="utf-8").read()
+            okh2 = (kh["rov"] == kh["want"] and kh["same"] and kh["zero"] == 1 and kh2["rov"] == k0["want"] and kc[1] == k0["want"] and kc[0] == kc[1] - 1 and kc[2] == 1
+                    and 'class="s ' in rep and 'tabindex=' not in rep and 'role="button"' not in rep)
+            check("keyboard: list follows Show human-like, click moves the Tab stop, report has no keyboard attributes", okh2, f"human on={kh['rov']}/{kh['want']} off={kh2['rov']} click={kc} report_tabindex={'tabindex=' in rep}")
+            h2.evaluate("() => window.AletheiaLang.set('zh')"); h2.wait_for_timeout(300)
+            kz = h2.evaluate("() => { const h = document.getElementById('docKbHint'); return [h.innerText.trim(), document.getElementById('detail').getAttribute('aria-label'), getComputedStyle(h).display]; }")
+            h2.evaluate("() => window.AletheiaLang.set('en')"); h2.wait_for_timeout(300)
+            ke = h2.evaluate("() => [document.getElementById('docKbHint').innerText.trim(), document.getElementById('detail').getAttribute('aria-label')]")
+            check("keyboard: hint and details label in EN and ZH", kz[0].startswith("键盘：") and "Keyboard" not in kz[0] and kz[1] == "句子详情" and kz[2] != "none" and ke[0].startswith("Keyboard:") and ke[1] == "Sentence details", f"zh={kz} en={ke[0][:30]!r}/{ke[1]!r}")
+        except Exception as e: check("keyboard sentence-detail checks", False, str(e)[:160])
         h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
         fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
         h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
