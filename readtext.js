@@ -60,11 +60,18 @@
   function splitChunk(chunk) {
     const s = chunk.replace(/\s+/g, " ").trim(); if (!s) return [];
     const out = []; let start = 0;
-    const re = /([.!?\u2026]+)(["'\u201d\u2019)\]]*)(\s+)(?=["'\u201c\u2018(\[]?[A-Z0-9\u3400-\u9fff])|([\u3002\uff01\uff1f!?\uff1b\u2026]+)(["'\u201d\u2019\u300d\u300f)\uff09]*)/g;
+    // (?<!…) starts a match only at the start of a run of end marks, so a long run ("......") is not re-scanned
+    // from every position inside it; a match starting inside the run could never succeed anyway (same end).
+    const re = /(?<![.!?\u2026])([.!?\u2026]+)(["'\u201d\u2019)\]]*)(\s+)(?=["'\u201c\u2018(\[]?[A-Z0-9\u3400-\u9fff])|([\u3002\uff01\uff1f!?\uff1b\u2026]+)(["'\u201d\u2019\u300d\u300f)\uff09]*)/g;
     let m;
     while ((m = re.exec(s))) {
       if (m[1]) {
-        const before = s.slice(start, m.index), last = (before.match(/(\S+)$/) || ["", ""])[1].toLowerCase().replace(/^["'(\[\u201c\u2018]+/, "");
+        // Look only at the last 64 characters for the last word (same result whenever they contain a space), so a long
+        // run of abbreviations or initials with no sentence break is not re-scanned from the start each time (found by test_fuzz.js).
+        const w0 = Math.max(start, m.index - 64);
+        let before = s.slice(w0, m.index);
+        if (w0 > start && !/\s/.test(before)) before = s.slice(start, m.index);
+        const last = (before.match(/(\S+)$/) || ["", ""])[1].toLowerCase().replace(/^["'(\[\u201c\u2018]+/, "");
         if (m[1] === "." && (ABBR.has(last) || /^[a-z]$/.test(last) || /^(?:[a-z]\.)+[a-z]$/.test(last))) continue;
         const end = m.index + m[1].length + m[2].length;
         out.push(s.slice(start, end).trim()); start = end + m[3].length;
@@ -99,7 +106,8 @@
     opts = opts || {};
     const lang = opts.lang || detectLang(text);
     const unit = lang === "zh" ? "chars" : "words";
-    const limit = Math.max(5, Math.round(Number(opts.longLimit) || DEFAULTS[lang]));
+    const limRaw = Number(opts.longLimit); // a non-finite limit (Infinity) falls back to the default, like 0 or NaN
+    const limit = Math.max(5, Math.round(Number.isFinite(limRaw) && limRaw ? limRaw : DEFAULTS[lang]));
     const vlimit = Math.round(limit * 1.4);
     let totalSyl = 0, totalEnWords = 0;
     const sents = splitSentences(text).map((s, i) => {
@@ -122,7 +130,7 @@
       lang, unit, limit, vlimit, sentences: sents, nSent: n, total,
       paragraphs: new Set(sents.map((s) => s.para)).size,
       mean: n ? Math.round(total / n * 10) / 10 : 0, median: median(lens),
-      longest: longest.slice(0, 5), maxLen: n ? longest[0].len : 0, shortestLen: n ? Math.min(...lens) : 0,
+      longest: longest.slice(0, 5), maxLen: n ? longest[0].len : 0, shortestLen: n ? lens.reduce((a, b) => (b < a ? b : a), Infinity) : 0, // no spread: 100 000+ sentences would overflow the stack
       longCount: sents.filter((s) => s.level >= 1).length, veryLongCount: sents.filter((s) => s.level === 2).length,
       hist, fre, fkgl, band: freBand(fre), syllablesPerWord: spw == null ? null : Math.round(spw * 100) / 100,
       shortText: unit === "words" ? total < 100 : total < 200

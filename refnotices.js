@@ -26,7 +26,9 @@
       if (doi && own && doi === own) return; // self-reference
       const src = u.source === "retraction-watch" ? "retraction-watch" : "publisher";
       const dp = u.updated && u.updated["date-parts"] && u.updated["date-parts"][0];
-      out.push({ type, doi, source: src, year: (dp && dp[0]) || null });
+      // year must be a whole number (Crossref gives one); anything else in the JSON becomes null (found by test_fuzz.js)
+      const y0 = dp && dp[0], y = typeof y0 === "number" || typeof y0 === "string" ? Number(y0) : NaN;
+      out.push({ type, doi, source: src, year: Number.isInteger(y) && y > 0 ? y : null });
     });
     const title = Array.isArray(item.title) ? (item.title[0] || "") : (item.title || "");
     const m = String(title).match(/^\s*(retracted|withdrawn)\s*(article)?\s*[:：\-–]/i);

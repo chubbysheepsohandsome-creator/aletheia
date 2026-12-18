@@ -62,6 +62,10 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_highlights.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("highlight label unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP highlight label unit tests (node not installed)")
+try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.js (no throw, right shape, time budget)
+    r = subprocess.run(["node", os.path.join(HERE, "test_fuzz.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=120)
+    check("helper fuzz tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+except FileNotFoundError: print("SKIP helper fuzz tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -506,6 +510,18 @@ with sync_playwright() as p:
               and "rdHatch" in f["of"] and f["hb"] != f["hl"] and f["nf"] == f["hl"] and "不会被发送到任何地方" in f["chip"] and "网络请求" not in f["chip"])
         check("readability hatch by class survives forced colours; privacy chip EN/ZH", ok, f"normal={a}, forced={f}")
     except Exception as e: check("readability hatch by class survives forced colours; privacy chip EN/ZH", False, str(e)[:160])
+    # 2026-12-18: very many short sentences used to throw "Maximum call stack size exceeded" (Math.min spread) and a long
+    # run of initials or dots took seconds (found by test_fuzz.js). Both must now give a profile quickly and without page errors.
+    try:
+        h = page("en"); herr = []; h.on("pageerror", lambda e: herr.append(str(e)[:120])); h.goto(B + "readability.html"); h.wait_for_timeout(300)
+        h.evaluate("t => { document.getElementById('rd-text').value = t; }", "Go. " * 150000)
+        t0 = time.time(); h.click("#btn-run"); h.wait_for_selector("#results-panel:not(.hidden)", timeout=30000); big = time.time() - t0
+        st1 = h.inner_text("#rd-status")
+        h.evaluate("t => { document.getElementById('rd-text').value = t; }", "A. " * 20000 + "\n\n" + "." * 60000)
+        t0 = time.time(); h.click("#btn-run"); h.wait_for_function("s => document.getElementById('rd-status').innerText !== s", arg=st1, timeout=30000); odd = time.time() - t0
+        ok = not herr and re.sub(r"\D", "", st1) == "150000" and odd < 5
+        check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", ok, f"status={st1[:40]!r}, big={big:.1f}s, odd={odd:.1f}s, errors={herr[:2]}")
+    except Exception as e: check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", False, str(e)[:160])
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
 
