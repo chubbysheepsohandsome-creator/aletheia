@@ -4,7 +4,7 @@
 Serves SITE_DIR on localhost:8766, drives Chrome with Playwright, prints PASS/FAIL lines and exits 1 on any FAIL.
 All network calls to Wikipedia, OpenAlex and the web-search relay are mocked: QA never spends search credits.
 """
-import sys, os, re, json, glob, time, threading, subprocess, argparse, urllib.parse, http.server, functools
+import sys, os, re, unicodedata, json, glob, time, threading, subprocess, argparse, urllib.parse, http.server, functools
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser(); ap.add_argument("site"); ap.add_argument("--expect-version", default=None); ap.add_argument("--out", default="/tmp/qa_out"); ap.add_argument("--chrome", default=None)
@@ -126,6 +126,32 @@ with sync_playwright() as p:
         pg.on("request", lambda r: ext.add(r.url.split("?")[0]) if not (r.url.startswith(B) or r.url.startswith("data:") or r.url.startswith("blob:")) else None)
         pg.route("**/*", mock); pg.add_init_script(f"try{{localStorage.setItem('aletheia.lang','{lang}')}}catch(e){{}}")
         return pg
+    # print view (added 2026-12-19): text must stay readable on white paper whatever theme is on screen (dark is the default).
+    # Every visible text element must reach WCAG contrast 4.5:1 (3:1 for large text) against white, since browsers drop
+    # backgrounds when printing. The wait lets the colour transitions on body/buttons finish after the media switch.
+    PRINT_JS = r"""() => {
+  const lum = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const parse = s => { const m = s.match(/[\d.]+/g) || [0, 0, 0, 1]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const out = []; let n = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    if (el.closest('.sr-only,svg,[aria-hidden="true"]')) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (![...el.childNodes].some(t => t.nodeType === 3 && t.textContent.trim())) continue;
+    n++;
+    const c = parse(cs.color); const a = c[3];
+    const fg = [0, 1, 2].map(i => c[i] * a + 255 * (1 - a));   // paper is white: backgrounds are not printed by default
+    const L = lum(fg), ratio = (1.05) / (L + 0.05);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    if (ratio < (big ? 3 : 4.5)) out.push({ t: (el.tagName + '.' + el.className).slice(0, 40), txt: el.textContent.trim().slice(0, 30), ratio: +ratio.toFixed(2), col: cs.color });
+  }
+  return { n, bad: out };
+}"""
+    def print_low(pg):
+        pg.emulate_media(media="print"); pg.wait_for_timeout(700)
+        r = pg.evaluate(PRINT_JS); pg.emulate_media(media="screen"); pg.wait_for_timeout(100)
+        return r
 
     # 1. detector: version, Deep scan at General / High / Very high, models, ZH, PDF
     pg = page(); pg.goto(B + "index.html#detect"); pg.wait_for_timeout(1500)
@@ -262,6 +288,10 @@ with sync_playwright() as p:
         txt = " ".join((x.extract_text() or "") for x in PdfReader(pdfp).pages)
         check("detector PDF", "undefined" not in txt and "NaN" not in txt and (A.expect_version is None or A.expect_version in txt), f"{len(txt)} chars")
     except Exception as e: check("detector PDF", False, str(e)[:120])
+    try:
+        r = print_low(pg); th = pg.evaluate("document.documentElement.dataset.theme")
+        check("detector result print view readable (dark theme on screen)", th == "dark" and r["n"] > 30 and not r["bad"], f"theme={th}, {r['n']} text elements, low contrast={r['bad'][:3]}")
+    except Exception as e: check("detector result print view readable (dark theme on screen)", False, str(e)[:160])
 
     # 2. similarity mode (mocked), EN and ZH
     for lang in ["en", "zh"]:
@@ -524,6 +554,43 @@ with sync_playwright() as p:
     except Exception as e: check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", False, str(e)[:160])
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
+
+    # 3e. print view of the tool pages with results (added 2026-12-19): tools.css used to keep the dark palette in print
+    # (light grey text on white, contrast down to 1.15:1). Also the Readability print layout: no input panel, header or
+    # Print button; histogram hatch and underline styles kept; the printed PDF has the profile.
+    try:
+        bad = []
+        for url, prep in [("readability.html", lambda q: (q.fill("#rd-text", ESSAY), q.click("#btn-run"), q.wait_for_selector("#results-panel:not(.hidden)"))),
+                          ("references.html", lambda q: (q.fill("#entries-box", REFS), q.click("#btn-check"), q.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000))),
+                          ("process.html", lambda q: (q.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")), q.wait_for_selector("#main-results:not(.hidden)", timeout=60000))),
+                          ("similarity.html", lambda q: None)]:
+            for lang in ["en", "zh"]:
+                q = page(lang); q.goto(B + url); q.wait_for_timeout(400); prep(q); q.wait_for_timeout(400)
+                r = print_low(q)
+                if r["n"] < 5 or r["bad"]: bad.append(f"{url} {lang}: n={r['n']} {r['bad'][:2]}")
+                q.close()
+        check("tool pages print readable in the dark theme (EN/ZH, with results)", not bad, "; ".join(bad)[:300] or "4 pages x 2 languages")
+    except Exception as e: check("tool pages print readable in the dark theme (EN/ZH, with results)", False, str(e)[:160])
+    try:
+        out = {}
+        for lang in ["en", "zh"]:
+            q = page(lang); q.goto(B + "readability.html"); q.wait_for_timeout(300); q.fill("#rd-text", ESSAY); q.click("#btn-run"); q.wait_for_timeout(400)
+            q.emulate_media(media="print"); q.wait_for_timeout(700)
+            out[lang] = q.evaluate("""() => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; };
+                const o = document.querySelector('#rd-hist rect.bar.over'), l = document.querySelector('#rd-doc .rl-long, #rd-doc .rl-vlong');
+                return { input: v('#input-panel'), header: v('header.top'), btn: [...document.querySelectorAll('.no-print')].some(e => e.getClientRects().length),
+                         hatch: o ? getComputedStyle(o).fill : '', ul: l ? getComputedStyle(l).textDecorationStyle : '', pca: l ? getComputedStyle(l).printColorAdjust : '',
+                         doc: getComputedStyle(document.getElementById('rd-doc')).maxHeight }; }""")
+            pp = os.path.join(A.out, f"readability_print_{lang}.pdf"); q.pdf(path=pp)
+            from pypdf import PdfReader
+            out[lang]["pdf"] = re.sub(r"\s+", " ", " ".join((x.extract_text() or "") for x in PdfReader(pp).pages))
+            q.close()
+        e, z = out["en"], out["zh"]
+        ok = all(not x["input"] and not x["header"] and not x["btn"] and "rdHatch" in x["hatch"] and x["ul"] in ("dotted", "double") and x["pca"] == "exact" and x["doc"] == "none" for x in (e, z))
+        zp = re.sub(r"\s+", "", unicodedata.normalize("NFKC", z["pdf"]))   # Chrome's PDF text uses CJK radical code points; NFKC maps them back
+        ok = ok and "Sentence lengths" in e["pdf"] and "Longest sentences" in e["pdf"] and "Analyse" not in e["pdf"] and "Print" not in e["pdf"] and "易读性概况" in zp and "带斜线的橙色柱子" in zp and "打印" not in zp
+        check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", ok, f"en={ {k: v for k, v in e.items() if k != 'pdf'} }, zh={ {k: v for k, v in z.items() if k != 'pdf'} }, zh pdf={zp[:40]!r}")
+    except Exception as e: check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", False, str(e)[:160])
 
     # 3d. upload fuzz (added 2026-12-11): malformed .docx files from make_fuzz.py must give a readable EN/ZH message,
     # never a page error, a hang, raw library text or (for a damaged body) a silent empty report; valid odd files still load.

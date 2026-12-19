@@ -122,3 +122,14 @@ tbody tr:hover{background:color-mix(in srgb,var(--fg) 3%,transparent)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{header.top,.tool-foot,.no-print{display:none!important}body{background:#fff;color:#111}.panel,.workbench{box-shadow:none;border-color:#ccc}}
 @media (max-width:640px){.panel,.workbench{padding:18px 16px;border-radius:16px}.page-head{padding:34px 0 20px}.dropzone{padding:22px 14px}}
+/* Print palette (2026-12-19): always print with a light palette, whatever theme is on screen. "html[data-theme]" outranks the
+   [data-theme="dark"] rule above, so a page shown in the dark theme no longer prints light grey text on white paper.
+   --fg-3, --accent and the status colours are a little darker than on screen so small print stays at 4.5:1 or more on white.
+   Long-sentence and match tints print as shown (print-color-adjust); their underline styles carry the meaning without colour anyway. */
+@media print{
+  html,html[data-theme]{--bg:#fff;--bg-2:#fff;--bg-3:#F2F4F7;--fg:#141A22;--fg-2:#3F4955;--fg-3:#5A6472;--line:rgba(20,26,34,.18);--line-2:rgba(20,26,34,.28);--accent:#2449B0;--accent-2:#1D3C93;--beam:#0B6F66;--gold:#2449B0;--track:#E6EAF0;--btn-fg:#fff;--card:#fff;--field:#fff;--ok:#0E6E4F;--warn:#8A5700;--bad:#A8352F;--info:#1A5F99;--shadow:none;--shadow-btn:none}
+  html,body{background:#fff!important;color:#141A22!important}
+  .stat-card,.entry-card,.long-list li,svg,tr{break-inside:avoid}
+  h1,h2,h3{break-after:avoid}
+  .rl-long,.rl-vlong,mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
