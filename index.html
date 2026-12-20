@@ -547,7 +547,7 @@ table.evt td,table.sig td{vertical-align:top}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.11</small></a>
+    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.12</small></a>
     <nav class="links">
       <a href="#detect" data-p="detect">Detect</a><a href="#tools" data-p="tools">Tools</a><a href="#technology" data-p="technology">Technology</a><a href="#research" data-p="research">Research</a><a href="#changelog" data-p="changelog">Changelog</a><a href="#history" data-p="history">History</a>
     </nav>
@@ -716,7 +716,7 @@ table.evt td,table.sig td{vertical-align:top}
 <!-- ================= DETECT ================= -->
 <main class="page" id="p-detect">
   <div class="wrap">
-    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.11 free beta</p><h1>Analyze a document.</h1>
+    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.12 free beta</p><h1>Analyze a document.</h1>
       <p>Paste text or upload a file. Analysis runs entirely in your browser, so your document never leaves your device (Similarity mode can send short phrases to web search, Wikipedia and OpenAlex if you allow it). English prose only; at least 80 words (150 for an AI percentage), 300+ recommended.</p></div>
     <div class="modelbar" id="modelBar"><span class="mb-l">Model</span>
       <div class="mb-seg" role="radiogroup" aria-label="Model version">
@@ -1233,7 +1233,15 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="en-v">
   <div class="page-head"><p class="eyebrow">Changelog</p><h1>Every update since V1.0.</h1><p>Newest first. Each entry says what changed, why, and what it means for your results. Numbers come from test texts the model never saw, unless stated; small samples are marked.</p></div>
   <div class="content changelog">
-  <h2>V1.9 (11 November – 13 December 2026)</h2>
+  <h2>V1.9 (11 November – 20 December 2026)</h2>
+  <div class="cl"><h3>V1.9.12 <span>20 Dec 2026 · Keyboard access to sentence details, cleaner reference reading, printing</span></h3><ul>
+    <li><b>Sentence details by keyboard.</b> On the Detect page, the details of a highlighted sentence can now be opened without a mouse: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below the document, and Escape to close them. Screen readers announce the details when they appear. A short hint under the document explains this.</li>
+    <li><b>Reference Check reads references more cleanly.</b> Titles no longer keep leftovers such as “(available at”, “Retrieved from” or a bracketed description like “[Report]”, and a link is never taken as the journal or publisher. Because of this, a few references that used to show as “Close match” may now show as “Record found”. The matching rules are the same. When a DOI points to a record with a different title, the result now also lists year and author differences, and the HTML report repeats these differences.</li>
+    <li><b>Readability Profile handles very long texts.</b> Very long texts (for example more than 150 000 sentences) no longer stop with an error, and long runs of initials or dots no longer slow the page down. Results for normal texts are the same as before. New automated robustness tests check the Reference Check and Readability helpers with unusual input.</li>
+    <li><b>Printing.</b> Printed pages now use dark text on white paper in every theme, on the Detect page and on all four tools. Reference Check badges are easier to read in the light theme.</li>
+    <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
+    <li><b>Limits.</b> The hover box over a sentence cannot yet be closed with Escape, and the “Passages driving the result” list and the paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.11 <span>13 Dec 2026 · Phrases searched, DOI title check, clearer highlights, file messages</span></h3><ul>
     <li><b>Similarity: see which phrases were searched.</b> In Similarity mode on the Detect page, a collapsible list under the highlighted document shows every phrase that was sent online, in your own wording, where it was sent (Wikipedia, OpenAlex or web search) and which sources it counted for. These are the only parts of your text that left the browser. The PDF gets the same list as a last page. Matching and percentages are unchanged.</li>
     <li><b>Reference Check: DOI points to a different title.</b> When a DOI opens a record whose title is quite different from the reference, the result now says so with its own badge and a short note: it may be a typo in the DOI, a DOI copied from another reference, or a reference that does not exist as written. It is a reason to check, not proof. A retraction notice on that record is shown in a softer box, because it may not be about the work that was meant. The CSV and HTML report include it, and the “Differs” details are now in Chinese too.</li>
@@ -1435,7 +1443,15 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="zh-v" lang="zh-CN">
   <div class="page-head"><p class="eyebrow">更新日志</p><h1>V1.0 以来的每一次更新。</h1><p>最新的在最上面。每一条都写明改了什么、为什么改，以及对你的结果意味着什么。除非另有说明，数字都来自模型从未见过的测试文本；样本很小的会标出来。</p></div>
   <div class="content changelog">
-  <h2>V1.9（2026 年 11 月 11 日 – 12 月 13 日）</h2>
+  <h2>V1.9（2026 年 11 月 11 日 – 12 月 20 日）</h2>
+  <div class="cl"><h3>V1.9.12 <span>2026 年 12 月 20 日 · 用键盘查看句子详情、更准确地读取参考文献、打印</span></h3><ul>
+    <li><b>可以用键盘查看句子详情。</b>在检测页上，不用鼠标也能打开高亮句子的详情：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在文档下方显示详情，按 Esc 关闭。详情出现时，读屏软件会读出来。文档下方有一行简短的提示说明这些按键。</li>
+    <li><b>参考文献核查读取得更干净。</b>标题里不再残留“(available at”“Retrieved from”或“[Report]”这类方括号说明，链接也不会再被当成期刊或出版者。因此，少数以前显示为“高度相似”的参考文献，现在可能显示为“找到匹配记录”。匹配规则没有变化。如果 DOI 指向标题不同的记录，结果现在还会列出年份和作者的差异，HTML 报告里也会写出这些差异。</li>
+    <li><b>易读性概况可以处理很长的文本。</b>很长的文本（例如超过 15 万个句子）不会再报错停止，连续很多首字母缩写或圆点也不会再让页面变慢。普通文本的结果和以前完全相同。新增的自动健壮性测试会用各种异常输入检查参考文献核查和易读性概况的辅助代码。</li>
+    <li><b>打印。</b>无论使用哪种主题，检测页和四个工具页打印出来都是白底深色文字。浅色主题下，参考文献核查的标签更容易看清。</li>
+    <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
+    <li><b>局限。</b>鼠标悬停时出现的句子提示框还不能用 Esc 关闭；“影响结果的关键句”列表和段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.11 <span>2026 年 12 月 13 日 · 已搜索短语、DOI 标题核对、更清楚的高亮、文件提示</span></h3><ul>
     <li><b>相似度：可以看到搜索了哪些短语。</b>在检测页的相似度模式中，高亮文档下方有一个可展开的列表，列出每个发送到网上的短语（保留你原来的写法）、它被发送到哪里（Wikipedia、OpenAlex 或网络搜索），以及它计入了哪些来源。离开浏览器的只有这些部分。PDF 的最后一页也附上同样的列表。匹配方式和百分比都没有变化。</li>
     <li><b>参考文献核查：DOI 指向其他标题。</b>如果某个 DOI 打开的记录标题和参考文献差别很大，结果现在会用单独的标记和简短说明指出来：可能是 DOI 打错了、从别的参考文献复制了 DOI，或者这条参考文献按所写的内容并不存在。这只是需要核对的理由，不是证据。该记录上的撤稿声明会放在一个样式较淡的框里，因为它可能并不是关于作者想引用的那篇文献。CSV 和 HTML 报告也会写明；“差异项”的细节现在也有中文了。</li>
@@ -1658,7 +1674,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>An ALETHEIA result is not evidence of misconduct and must not be the sole basis for any academic or employment decision.</p>
     <h2>Terms of use (free beta)</h2>
     <ul>
-      <li>ALETHEIA V1.9.11 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
+      <li>ALETHEIA V1.9.12 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
       <li>Use it to start a conversation, not to end one: look at drafts, notes and version history, and talk to the writer.</li>
       <li>Only analyse text you are allowed to share with yourself: your own writing, or writing you have a legitimate reason to review.</li>
       <li>The detection models were trained on research datasets whose upstream rights are still under review; a paid version will be retrained on cleared data.</li>
@@ -1691,7 +1707,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>ALETHEIA 的结果不是不当行为的证据，不能作为任何学术或雇佣决定的唯一依据。</p>
     <h2>使用条款（免费测试版）</h2>
     <ul>
-      <li>ALETHEIA V1.9.11 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
+      <li>ALETHEIA V1.9.12 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
       <li>用它来开启一次对话，而不是结束对话：看看草稿、笔记和版本历史，并和作者谈谈。</li>
       <li>只分析你有权查看的文本：你自己写的，或你有正当理由审阅的文本。</li>
       <li>检测模型用研究数据集训练，这些数据集的上游版权仍在审查中；付费版将用已获许可的数据重新训练。</li>
@@ -1761,8 +1777,8 @@ table.evt td,table.sig td{vertical-align:top}
 </div></footer>
 <div class="tip" id="tip"></div>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<script src="model.js?v=1.9.11"></script>
-<script src="engine.js?v=1.9.11"></script>
+<script src="model.js?v=1.9.12"></script>
+<script src="engine.js?v=1.9.12"></script>
 <script>
 (function(){
 "use strict";
@@ -1860,7 +1876,7 @@ function arrowNav(sel, item, activate){ const g = document.querySelector(sel); i
 arrowNav(".tabs[role=tablist]", "[data-tab]", true);
 arrowNav(".modes[role=radiogroup]", "[data-mode]", true); arrowNav("#modelBar .mb-seg", "[data-model]", true);
 let currentFile = null, currentMeta = {};
-const BUILD = "1.9.11"; // appended to script URLs so browsers fetch new models after an update
+const BUILD = "1.9.12"; // appended to script URLs so browsers fetch new models after an update
 { const va = document.getElementById("verApp"); if (va) va.textContent = "ALETHEIA V" + BUILD; }
 function setFile(name){ currentFile = name; if (!name) currentMeta = {}; $("#filechip").style.display = name ? "flex" : "none"; $("#filename").textContent = name ? "📄 " + name + " · text extracted, review or edit below" : ""; }
 $("#clearFile").addEventListener("click", () => { setFile(null); input.value=""; updateCount(); });
