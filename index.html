@@ -245,6 +245,8 @@ textarea#input::placeholder{color:var(--fg-3)}
 .covpct{font:600 40px/1 var(--serif);min-width:96px}
 .s.strong{background:var(--hl-strong)} .s.moderate{background:var(--hl-moderate)} .showhuman .s.human{background:var(--hl-human)}
 .s:hover,.s.sel{outline:1px solid var(--accent);outline-offset:2px}
+.s:focus:not(:focus-visible):not(.sel){outline:none}.s:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}.kbhint{margin-top:-4px}
+@media (forced-colors:active){.s:focus-visible{outline-color:Highlight}}
 .modelbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-4px 0 18px;padding:10px 14px;background:var(--bg-3);border-radius:14px}
 .modelbar .mb-l{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
 .mb-seg{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}
@@ -368,7 +370,7 @@ footer .tag-line{font:500 26px var(--serif);color:var(--fg);margin:16px 0 8px}
   .tabs .spacer{display:none}.tabs select{order:3;flex:1 0 calc(100% - 28px);margin:10px 14px;max-width:calc(100% - 28px)}
   textarea#input{font-size:18px;padding:20px;min-height:260px}.hero h1{font-size:54px}.reveal .txt{font-size:19px}
 }
-@media print{:root,[data-theme]{--bg:#fff;--bg-2:#fff;--bg-3:#f2f4f7;--card:#fff;--fg:#141A22;--fg-2:#46505E;--fg-3:#6b7684;--line:rgba(20,26,34,.15);--line-2:rgba(20,26,34,.25);--shadow:none}html,body{background:#fff!important;color:#141A22!important}.helpbox,.zhnote,.modal{display:none!important}header.top,.mobile-nav,footer,.actions,#inputSection,.page-head,.donfloat,.dcta{display:none!important}.doc{max-height:none}.summary{position:static}.res-grid{grid-template-columns:1fr}}
+@media print{html,html[data-theme]{--bg:#fff;--bg-2:#fff;--bg-3:#f2f4f7;--card:#fff;--fg:#141A22;--fg-2:#46505E;--fg-3:#5A6472;--line:rgba(20,26,34,.15);--line-2:rgba(20,26,34,.25);--shadow:none;--accent:#2449B0;--beam:#0B6F66;--track:#E6EAF0;--btn-fg:#fff;--hl-strong:rgba(226,82,72,.20);--hl-moderate:rgba(232,166,48,.24);--hl-human:rgba(30,160,110,.16)}#doc .s,.legend .sw{-webkit-print-color-adjust:exact;print-color-adjust:exact}html .ev-A{color:#A8352F}html .ev-B{color:#7A5200}.btn{display:none!important}html,body{background:#fff!important;color:#141A22!important}.helpbox,.zhnote,.modal{display:none!important}header.top,.mobile-nav,footer,.actions,#inputSection,.page-head,.donfloat,.dcta{display:none!important}.doc{max-height:none}.summary{position:static}.res-grid{grid-template-columns:1fr}}
 
 /* ===== V1.8 design layer: calmer palette, softer geometry, fewer lines ===== */
 [data-theme="dark"]{
@@ -545,7 +547,7 @@ table.evt td,table.sig td{vertical-align:top}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.11</small></a>
+    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.12</small></a>
     <nav class="links">
       <a href="#detect" data-p="detect">Detect</a><a href="#tools" data-p="tools">Tools</a><a href="#technology" data-p="technology">Technology</a><a href="#research" data-p="research">Research</a><a href="#changelog" data-p="changelog">Changelog</a><a href="#history" data-p="history">History</a>
     </nav>
@@ -714,7 +716,7 @@ table.evt td,table.sig td{vertical-align:top}
 <!-- ================= DETECT ================= -->
 <main class="page" id="p-detect">
   <div class="wrap">
-    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.11 free beta</p><h1>Analyze a document.</h1>
+    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.12 free beta</p><h1>Analyze a document.</h1>
       <p>Paste text or upload a file. Analysis runs entirely in your browser, so your document never leaves your device (Similarity mode can send short phrases to web search, Wikipedia and OpenAlex if you allow it). English prose only; at least 80 words (150 for an AI percentage), 300+ recommended.</p></div>
     <div class="modelbar" id="modelBar"><span class="mb-l">Model</span>
       <div class="mb-seg" role="radiogroup" aria-label="Model version">
@@ -781,9 +783,9 @@ table.evt td,table.sig td{vertical-align:top}
         <div class="panel sec" id="deepPanel" style="display:none"></div>
         <aside class="panel summary sec" id="summary"></aside>
         <div>
-          <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p>
+          <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p><p class="sub kbhint" id="docKbHint"><span class="en-i">Keyboard: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below, and Escape to close them.</span><span class="zh-i">键盘：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在下方显示详情，按 Esc 关闭。</span></p>
             <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i><b class="lgmk" aria-hidden="true">▲</b>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i><b class="lgmk" aria-hidden="true">△</b>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i><b class="lgmk" aria-hidden="true">○</b>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><span id="lgSeg" hidden><i class="lgline" aria-hidden="true"></i><em class="en-i">AI-like segment (solid underline)</em><em class="zh-i">AI 式片段（实线下划线）</em></span><span id="lgLead" hidden><i class="lgline lead" aria-hidden="true"></i><em class="en-i">Screening lead (dashed underline)</em><em class="zh-i">筛查线索（虚线下划线）</em></span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
-            <div class="doc" id="doc"></div><div class="detail" id="detail"></div></div>
+            <div class="doc" id="doc"></div><div id="detailLive" aria-live="polite"><div class="detail" id="detail" role="region" aria-label="Sentence details"></div></div></div>
           <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2>Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p>
             <div class="pbars" id="pbars"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
           <div class="panel sec"><p class="sec-k">05 · Evidence</p><h2>Evidence</h2><p class="sub">The first row is the trained model that decides the result; the others are the interpretable signals it is built on.</p><div class="tscroll"><table class="ev" id="ev"></table></div></div>
@@ -1231,7 +1233,15 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="en-v">
   <div class="page-head"><p class="eyebrow">Changelog</p><h1>Every update since V1.0.</h1><p>Newest first. Each entry says what changed, why, and what it means for your results. Numbers come from test texts the model never saw, unless stated; small samples are marked.</p></div>
   <div class="content changelog">
-  <h2>V1.9 (11 November – 13 December 2026)</h2>
+  <h2>V1.9 (11 November – 20 December 2026)</h2>
+  <div class="cl"><h3>V1.9.12 <span>20 Dec 2026 · Keyboard access to sentence details, cleaner reference reading, printing</span></h3><ul>
+    <li><b>Sentence details by keyboard.</b> On the Detect page, the details of a highlighted sentence can now be opened without a mouse: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below the document, and Escape to close them. Screen readers announce the details when they appear. A short hint above the document explains this.</li>
+    <li><b>Reference Check reads references more cleanly.</b> Titles no longer keep leftovers such as “(available at” or “Retrieved from”, or a bracketed description like “[Report]”. Because of this, the result for a few references may change, usually from “Close match” to “Record found”. The matching rules are the same. When a DOI points to a record with a different title, the result now also lists year and author differences, and the HTML report repeats these differences.</li>
+    <li><b>Readability Profile handles very long texts.</b> Very long texts (for example more than 150 000 sentences) no longer stop with an error, and long runs of initials or dots no longer slow the page down. Results for ordinary texts do not change. New automated robustness tests check the Reference Check and Readability helpers with unusual input.</li>
+    <li><b>Printing.</b> Printed pages now use dark text on white paper in every theme, on the Detect page and on all four tools. Reference Check badges are easier to read in the light theme.</li>
+    <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
+    <li><b>Limits.</b> The hover box over a sentence cannot yet be closed with Escape, and the paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.11 <span>13 Dec 2026 · Phrases searched, DOI title check, clearer highlights, file messages</span></h3><ul>
     <li><b>Similarity: see which phrases were searched.</b> In Similarity mode on the Detect page, a collapsible list under the highlighted document shows every phrase that was sent online, in your own wording, where it was sent (Wikipedia, OpenAlex or web search) and which sources it counted for. These are the only parts of your text that left the browser. The PDF gets the same list as a last page. Matching and percentages are unchanged.</li>
     <li><b>Reference Check: DOI points to a different title.</b> When a DOI opens a record whose title is quite different from the reference, the result now says so with its own badge and a short note: it may be a typo in the DOI, a DOI copied from another reference, or a reference that does not exist as written. It is a reason to check, not proof. A retraction notice on that record is shown in a softer box, because it may not be about the work that was meant. The CSV and HTML report include it, and the “Differs” details are now in Chinese too.</li>
@@ -1433,7 +1443,15 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="zh-v" lang="zh-CN">
   <div class="page-head"><p class="eyebrow">更新日志</p><h1>V1.0 以来的每一次更新。</h1><p>最新的在最上面。每一条都写明改了什么、为什么改，以及对你的结果意味着什么。除非另有说明，数字都来自模型从未见过的测试文本；样本很小的会标出来。</p></div>
   <div class="content changelog">
-  <h2>V1.9（2026 年 11 月 11 日 – 12 月 13 日）</h2>
+  <h2>V1.9（2026 年 11 月 11 日 – 12 月 20 日）</h2>
+  <div class="cl"><h3>V1.9.12 <span>2026 年 12 月 20 日 · 用键盘查看句子详情、更干净地读取参考文献、打印</span></h3><ul>
+    <li><b>可以用键盘查看句子详情。</b>在检测页上，不用鼠标也能打开高亮句子的详情：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在文档下方显示详情，按 Esc 关闭。详情出现时，读屏软件会读出来。文档上方有一行简短的提示说明这些按键。</li>
+    <li><b>参考文献核查读取得更干净。</b>标题里不再残留“(available at”“Retrieved from”这类片段，也不再带“[Report]”这类方括号说明。因此，少数参考文献的结果可能会改变，通常是从“高度相似”变为“找到匹配记录”。匹配规则没有变化。如果 DOI 指向标题不同的记录，结果现在还会列出年份和作者的差异，HTML 报告里也会写出这些差异。</li>
+    <li><b>易读性概况可以处理很长的文本。</b>很长的文本（例如超过 15 万个句子）不会再报错停止，连续很多首字母缩写或句点也不会再让页面变慢。普通文本的结果不变。新增的自动健壮性测试会用各种异常输入检查参考文献核查和易读性概况的辅助代码。</li>
+    <li><b>打印。</b>无论使用哪种主题，检测页和四个工具页打印出来都是白底深色文字。浅色主题下，参考文献核查的标签更容易看清。</li>
+    <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
+    <li><b>局限。</b>鼠标悬停时出现的句子提示框还不能用 Esc 关闭；段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.11 <span>2026 年 12 月 13 日 · 已搜索短语、DOI 标题核对、更清楚的高亮、文件提示</span></h3><ul>
     <li><b>相似度：可以看到搜索了哪些短语。</b>在检测页的相似度模式中，高亮文档下方有一个可展开的列表，列出每个发送到网上的短语（保留你原来的写法）、它被发送到哪里（Wikipedia、OpenAlex 或网络搜索），以及它计入了哪些来源。离开浏览器的只有这些部分。PDF 的最后一页也附上同样的列表。匹配方式和百分比都没有变化。</li>
     <li><b>参考文献核查：DOI 指向其他标题。</b>如果某个 DOI 打开的记录标题和参考文献差别很大，结果现在会用单独的标记和简短说明指出来：可能是 DOI 打错了、从别的参考文献复制了 DOI，或者这条参考文献按所写的内容并不存在。这只是需要核对的理由，不是证据。该记录上的撤稿声明会放在一个样式较淡的框里，因为它可能并不是关于作者想引用的那篇文献。CSV 和 HTML 报告也会写明；“差异项”的细节现在也有中文了。</li>
@@ -1656,7 +1674,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>An ALETHEIA result is not evidence of misconduct and must not be the sole basis for any academic or employment decision.</p>
     <h2>Terms of use (free beta)</h2>
     <ul>
-      <li>ALETHEIA V1.9.11 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
+      <li>ALETHEIA V1.9.12 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
       <li>Use it to start a conversation, not to end one: look at drafts, notes and version history, and talk to the writer.</li>
       <li>Only analyse text you are allowed to share with yourself: your own writing, or writing you have a legitimate reason to review.</li>
       <li>The detection models were trained on research datasets whose upstream rights are still under review; a paid version will be retrained on cleared data.</li>
@@ -1689,7 +1707,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>ALETHEIA 的结果不是不当行为的证据，不能作为任何学术或雇佣决定的唯一依据。</p>
     <h2>使用条款（免费测试版）</h2>
     <ul>
-      <li>ALETHEIA V1.9.11 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
+      <li>ALETHEIA V1.9.12 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
       <li>用它来开启一次对话，而不是结束对话：看看草稿、笔记和版本历史，并和作者谈谈。</li>
       <li>只分析你有权查看的文本：你自己写的，或你有正当理由审阅的文本。</li>
       <li>检测模型用研究数据集训练，这些数据集的上游版权仍在审查中；付费版将用已获许可的数据重新训练。</li>
@@ -1759,8 +1777,8 @@ table.evt td,table.sig td{vertical-align:top}
 </div></footer>
 <div class="tip" id="tip"></div>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<script src="model.js?v=1.9.11"></script>
-<script src="engine.js?v=1.9.11"></script>
+<script src="model.js?v=1.9.12"></script>
+<script src="engine.js?v=1.9.12"></script>
 <script>
 (function(){
 "use strict";
@@ -1858,7 +1876,7 @@ function arrowNav(sel, item, activate){ const g = document.querySelector(sel); i
 arrowNav(".tabs[role=tablist]", "[data-tab]", true);
 arrowNav(".modes[role=radiogroup]", "[data-mode]", true); arrowNav("#modelBar .mb-seg", "[data-model]", true);
 let currentFile = null, currentMeta = {};
-const BUILD = "1.9.11"; // appended to script URLs so browsers fetch new models after an update
+const BUILD = "1.9.12"; // appended to script URLs so browsers fetch new models after an update
 { const va = document.getElementById("verApp"); if (va) va.textContent = "ALETHEIA V" + BUILD; }
 function setFile(name){ currentFile = name; if (!name) currentMeta = {}; $("#filechip").style.display = name ? "flex" : "none"; $("#filename").textContent = name ? "📄 " + name + " · text extracted, review or edit below" : ""; }
 $("#clearFile").addEventListener("click", () => { setFile(null); input.value=""; updateCount(); });
@@ -2611,13 +2629,50 @@ function bindSentences(r){
     tip.style.left = x + "px"; tip.style.top = (y + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 12 : y) + "px";
   };
   $("#doc").onmouseleave = () => tip.style.display = "none";
-  $("#doc").onclick = (e) => {
-    const el = e.target.closest(".s"); if (!el) return;
+  const openDetail = (el) => {
     $$("#doc .s.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel");
     const d = $("#detail"); d.style.display = "block"; d.innerHTML = `<div style="font-family:var(--serif);margin-bottom:6px">“${esc(r.sentences[+el.dataset.i].text)}”</div>` + sentenceExplain(r.sentences[+el.dataset.i]);
   };
+  $("#doc").onclick = (e) => {
+    const el = e.target.closest(".s"); if (!el) return;
+    openDetail(el); if (el.hasAttribute("tabindex")) kbRove(el);
+  };
+  // 2026-12-17: keyboard access to sentence details (display only; no scoring change). One Tab stop inside the
+  // document (roving tabindex over the highlighted sentences, or every sentence when none is highlighted);
+  // arrows / Home / End move, Enter or Space shows the details below (#detail sits in an always-rendered polite live region, #detailLive), Escape closes.
+  $("#doc").onkeydown = (e) => {
+    const el = e.target.closest && e.target.closest(".s[tabindex]"); if (!el || e.altKey || e.ctrlKey || e.metaKey) return;
+    const L = kbList(), i = L.indexOf(el);
+    let j = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") j = Math.min(L.length - 1, i + 1);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = Math.max(0, i - 1);
+    else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = L.length - 1;
+    else if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); openDetail(el); return; }
+    else if (e.key === "Escape") { const d = $("#detail"); if (d.style.display === "block") { e.preventDefault(); d.style.display = "none"; d.innerHTML = ""; $$("#doc .s.sel").forEach(x => x.classList.remove("sel")); } return; }
+    else return;
+    e.preventDefault();
+    if (j >= 0 && L[j]) { kbRove(L[j]); L[j].focus(); }
+  };
+  kbSetup();
 }
-$("#showHuman").addEventListener("change", e => $("#doc").classList.toggle("showhuman", e.target.checked));
+// Which sentences take part in keyboard navigation: those shown as highlighted (strong, moderate, AI-like segment
+// or lead, human-like only while "Show human-like" is on). With none highlighted, every sentence, so the details stay reachable.
+function kbList(){
+  const all = $$("#doc .s"), hu = $("#doc").classList.contains("showhuman");
+  const hl = all.filter(x => x.matches(".strong,.moderate,.segai") || (hu && x.matches(".human")));
+  return hl.length ? hl : all;
+}
+function kbRove(el){ $$("#doc .s[tabindex]").forEach(x => x.setAttribute("tabindex", x === el ? "0" : "-1")); }
+function kbSetup(){
+  const doc = $("#doc"), cur = doc.querySelector('.s[tabindex="0"]'), L = kbList();
+  $$("#doc .s[tabindex]").forEach(x => { x.removeAttribute("tabindex"); x.removeAttribute("role"); x.removeAttribute("aria-controls"); });
+  L.forEach(x => { x.setAttribute("tabindex", "-1"); x.setAttribute("role", "button"); x.setAttribute("aria-controls", "detail"); });
+  const first = L.includes(cur) ? cur : L[0];
+  if (first) first.setAttribute("tabindex", "0");
+  const h = $("#docKbHint"); if (h) h.hidden = !L.length;
+}
+$("#showHuman").addEventListener("change", e => { $("#doc").classList.toggle("showhuman", e.target.checked); kbSetup(); });
 
 // ---------- Report export ----------
 function reportText(r){
@@ -2652,7 +2707,7 @@ function downloadReportEn(r){
   const html = `<!DOCTYPE html><html data-theme="${document.documentElement.dataset.theme}"><head><meta charset="utf-8"><title>ALETHEIA report</title><style>${css} body{padding:30px} .s{cursor:default}</style></head><body class="wrap">
   <h1 style="font-family:var(--serif)">ALETHEIA Detect report</h1>
   <div class="card panel">${$("#deepPanel").innerHTML.replace(/<div id="pdfBox"[\s\S]*$/, "")}</div><div class="res-grid"><aside class="card summary" style="position:static">${$("#summary").innerHTML.replace(/<div class="actions">[\s\S]*?<\/div>\s*<div class="count" id="copyMsg"[^>]*><\/div>/, "")}</aside>
-  <div><div class="card panel"><h2>Highlighted document</h2><div class="doc" style="max-height:none">${$("#doc").innerHTML}</div></div>
+  <div><div class="card panel"><h2>Highlighted document</h2><div class="doc" style="max-height:none">${(() => { const c = $("#doc").cloneNode(true); c.querySelectorAll("[tabindex],[role],[aria-controls]").forEach(x => { x.removeAttribute("tabindex"); x.removeAttribute("role"); x.removeAttribute("aria-controls"); }); return c.innerHTML; })()}</div></div>
   <div class="card panel"><h2>Evidence</h2><table class="ev">${$("#ev").innerHTML}</table></div>
   <div class="disclaimer">A detector score is not proof of who wrote a document. Do not use it as the sole basis for any decision.</div></div></div></body></html>`;
   const a = document.createElement("a");
@@ -2842,7 +2897,7 @@ var ZH = {
 "Open email to send":"打开邮件发送","Copy instead":"改为复制","Date":"日期","Source":"来源","Words":"词数","AI-like prose":"AI 式正文","Assessment":"评估","Pasted text":"粘贴的文字","Clear history":"清空历史",
 "Create account":"注册","Sign out":"退出登录","Your account":"你的账号","Name":"名字","Email":"邮箱","Password":"密码","Close":"关闭","Account":"账号"
 };
-var ZH_ATTR = {"Account":"账号","Detection level":"检测档位","Paste the text you want to examine…":"粘贴你想检查的文字…","Switch light or dark theme":"切换深色/浅色","Switch theme":"切换主题","Load a sample":"载入示例","Remove file":"移除文件","Analysis depth":"分析深度","Input method":"输入方式","ALETHEIA home":"ALETHEIA 首页","Donate this article":"捐献这篇文章","Formula lines are shown but not scored":"公式行只显示、不计分","Optional comment (please don't paste your text here)":"可选备注（请不要在这里粘贴你的文字）"};
+var ZH_ATTR = {"Account":"账号","Detection level":"检测档位","Paste the text you want to examine…":"粘贴你想检查的文字…","Switch light or dark theme":"切换深色/浅色","Switch theme":"切换主题","Load a sample":"载入示例","Remove file":"移除文件","Analysis depth":"分析深度","Input method":"输入方式","ALETHEIA home":"ALETHEIA 首页","Donate this article":"捐献这篇文章","Formula lines are shown but not scored":"公式行只显示、不计分","Optional comment (please don't paste your text here)":"可选备注（请不要在这里粘贴你的文字）","Sentence details":"句子详情"};
 var ZH2 = {
 "01 · Result":"01 · 结果","Insufficient evidence":"证据不足","Unsupported language":"不支持的语言","Not enough prose to assess":"可评估的正文不够","This text can't be assessed yet":"暂时无法评估这段文字",
 "Demo samples were written for this demonstration. They show how the report works and don't measure accuracy.":"示例文字是为演示编写的，只用来展示报告的样子，不代表准确率。",

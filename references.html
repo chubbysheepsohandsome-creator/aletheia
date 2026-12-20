@@ -82,6 +82,12 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 .rn-box.soft{border-style:dashed;border-color:var(--fg-3)}
 .rn-doi-explain{font-weight:600;margin-bottom:4px}
 .b-doi{background:rgba(201,170,96,.12);color:#e2c675;border:1px dashed rgba(201,170,96,.6);margin-left:6px}
+/* Light theme and print (2026-12-19): the badge text colours above suit the dark theme only; on white they fell to 1.8-2.5:1.
+   These darker shades keep 5:1 or more on the tinted badge and on white paper. */
+[data-theme="light"] .b-ver{color:#2E6B12}[data-theme="light"] .b-cls,[data-theme="light"] .b-eoc,[data-theme="light"] .b-doi{color:#7A5200}
+[data-theme="light"] .b-not,[data-theme="light"] .b-rtr{color:#A8352F}[data-theme="light"] .b-web{color:#1B6475}
+.parsed-meta.diffline{color:#e2c675}[data-theme="light"] .parsed-meta.diffline{color:#7A5200}@media print{html[data-theme] .parsed-meta.diffline{color:#7A5200}}
+@media print{html[data-theme] .b-ver{color:#2E6B12}html[data-theme] .b-cls,html[data-theme] .b-eoc,html[data-theme] .b-doi{color:#7A5200}html[data-theme] .b-not,html[data-theme] .b-rtr{color:#A8352F}html[data-theme] .b-web{color:#1B6475}}
 .b-soft{background:transparent;color:var(--fg-2);border:1px dashed var(--fg-3);margin-left:6px}
 .doi-note{margin-top:6px;font-size:12.5px;color:var(--fg-2);line-height:1.5}
 .rn-box ul{margin:4px 0 0 18px;padding:0}
@@ -95,11 +101,11 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>.zh-i{display:none}html[lang="zh-CN"] .zh-i{display:inline}html[lang="zh-CN"] .en-i{display:none}</style>
-<link rel="stylesheet" href="tools.css?v=1.9.11">
+<link rel="stylesheet" href="tools.css?v=1.9.12">
 </head>
 <body>
 <header class="top"><div class="bar">
-  <a class="brand" href="index.html#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.11</small></a>
+  <a class="brand" href="index.html#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.12</small></a>
   <nav aria-label="Main"><a href="index.html#detect"><span class="en-i">Detect</span><span class="zh-i">检测</span></a><a href="index.html#tools" class="on"><span class="en-i">Tools</span><span class="zh-i">工具</span></a><a href="index.html#technology"><span class="en-i">Technology</span><span class="zh-i">技术</span></a><a href="index.html#research"><span class="en-i">Research</span><span class="zh-i">研究</span></a><a href="index.html#changelog"><span class="en-i">Changelog</span><span class="zh-i">更新日志</span></a><a href="index.html#history"><span class="en-i">History</span><span class="zh-i">历史</span></a></nav>
   <div class="hdr-actions"><button class="iconbtn" id="btn-lang" type="button" aria-label="Switch language / 切换语言">中文</button><button class="iconbtn" id="btn-theme" type="button" aria-label="Switch light or dark theme"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg></button></div>
 </div></header>
@@ -166,8 +172,8 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 
 <script src="mammoth.browser.min.js"></script>
 <script src="pdf.min.js"></script>
-<script src="refnotices.js"></script>
-<script src="refparse.js?v=1.9.11"></script>
+<script src="refnotices.js?v=1.9.12"></script>
+<script src="refparse.js?v=1.9.12"></script>
 <script>
 (() => {
   if (window.pdfjsLib) {
@@ -629,7 +635,8 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
           return { entry, status: 'close', sim, match: cand, diffs };
         }
         // The DOI exists but its record has a different title: keep the record so the reader can compare (doiMismatch).
-        return { entry, status: 'close', sim, match: cand, diffs: [{ k: 'doiTitle' }], doiMismatch: true };
+        // Year and author differences are listed too (display only; the status stays 'close').
+        return { entry, status: 'close', sim, match: cand, diffs: [{ k: 'doiTitle' }].concat(diffs), doiMismatch: true };
         }
         // DOI not registered in Crossref: fall through to the bibliographic search below.
       } catch (err) {
@@ -918,8 +925,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 
         if (r.diffs && r.diffs.length) {
           const dEl = document.createElement('div');
-          dEl.className = 'parsed-meta';
-          dEl.style.color = '#e2c675';
+          dEl.className = 'parsed-meta diffline';
           dEl.textContent = t('diffPrefix') + r.diffs.map(diffText).filter(Boolean).join(t('listSep'));
           right.appendChild(dEl);
         }
@@ -1029,13 +1035,16 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
       const nHtml = (r.doiMismatch ? `<br><span class="dm">${escHtml(t('doiBadge'))}: ${escHtml(t('doiNote'))}</span>` : '')
         + (lvl ? `<br><span class="rn">${escHtml(levelLabel(lvl))}: ${escHtml(RN.describe(m.notices))}</span>`
           : dLvl ? `<br><span class="dm">${escHtml(t('rnDoiBadge'))} (${escHtml(levelLabel(dLvl))}): ${escHtml(RN.describe(m.notices))}</span>` : '');
-      return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}${nHtml}</td></tr>`;
+      // Same "Differs:" line as on the page (added 2026-12-16), so the saved report shows year / author / title differences too.
+      const dTxt = (m && r.diffs && r.diffs.length) ? r.diffs.map(diffText).filter(Boolean).join(t('listSep')) : '';
+      const dHtml = dTxt ? `<br><span class="df">${escHtml(t('diffPrefix') + dTxt)}</span>` : '';
+      return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}${dHtml}${nHtml}</td></tr>`;
     }).join('');
 
     const doc = `<!doctype html><html><head><meta charset="utf-8"><title>ALETHEIA Reference Verification</title>
 <style>body{font-family:system-ui,sans-serif;background:#101114;color:#F2F0E9;max-width:1050px;margin:24px auto;padding:0 16px;line-height:1.55}
 h1{color:#C9B98D}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}th,td{border:1px solid #333;padding:8px;text-align:left;vertical-align:top}
-.note{border-left:3px solid #B99A5B;padding:8px 12px;background:#181A20;color:#B9B6AC}.rn{color:#e88c7b}.dm{color:#e2c675}</style></head><body>
+.note{border-left:3px solid #B99A5B;padding:8px 12px;background:#181A20;color:#B9B6AC}.rn{color:#e88c7b}.dm{color:#e2c675}.df{color:#e2c675;font-size:12px}</style></head><body>
 <h1>ALETHEIA — ${escHtml(t('pageTitle'))}</h1><p class="note">${escHtml(t('cautionBox'))}</p>${results.some(r => noticeLevel(r)) ? `<p class="note">${escHtml(t('rnSummary', { n: results.filter(r => noticeLevel(r)).length }))}</p>` : ''}${results.some(r => doiNoticeLevel(r)) ? `<p class="note">${escHtml(t('rnDoiSummary', { n: results.filter(r => doiNoticeLevel(r)).length }))}</p>` : ''}
 <table><tr><th>#</th><th>Status</th><th>Submitted Reference</th><th>Matched Record</th></tr>${rows}</table></body></html>`;
     const a = document.createElement('a');
@@ -1047,6 +1056,6 @@ h1{color:#C9B98D}table{width:100%;border-collapse:collapse;margin-top:14px;font-
   applyI18n();
 })();
 </script>
-<footer class="tool-foot"><span>ALETHEIA V1.9.11 · <span class="en-i">Evidence, never a verdict.</span><span class="zh-i">只给证据，不下结论。</span></span><span><a href="index.html#tools"><span class="en-i">All tools</span><span class="zh-i">全部工具</span></a> · <a href="similarity.html"><span class="en-i">Similarity Check</span><span class="zh-i">相似度检查</span></a> · <a href="process.html"><span class="en-i">Writing Process</span><span class="zh-i">写作过程</span></a> · <a href="references.html"><span class="en-i">Reference Check</span><span class="zh-i">参考文献核查</span></a> · <a href="readability.html"><span class="en-i">Readability Profile</span><span class="zh-i">易读性概况</span></a></span></footer>
+<footer class="tool-foot"><span>ALETHEIA V1.9.12 · <span class="en-i">Evidence, never a verdict.</span><span class="zh-i">只给证据，不下结论。</span></span><span><a href="index.html#tools"><span class="en-i">All tools</span><span class="zh-i">全部工具</span></a> · <a href="similarity.html"><span class="en-i">Similarity Check</span><span class="zh-i">相似度检查</span></a> · <a href="process.html"><span class="en-i">Writing Process</span><span class="zh-i">写作过程</span></a> · <a href="references.html"><span class="en-i">Reference Check</span><span class="zh-i">参考文献核查</span></a> · <a href="readability.html"><span class="en-i">Readability Profile</span><span class="zh-i">易读性概况</span></a></span></footer>
 </body>
 </html>

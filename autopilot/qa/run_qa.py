@@ -4,7 +4,7 @@
 Serves SITE_DIR on localhost:8766, drives Chrome with Playwright, prints PASS/FAIL lines and exits 1 on any FAIL.
 All network calls to Wikipedia, OpenAlex and the web-search relay are mocked: QA never spends search credits.
 """
-import sys, os, re, json, glob, time, threading, subprocess, argparse, urllib.parse, http.server, functools
+import sys, os, re, unicodedata, json, glob, time, threading, subprocess, argparse, urllib.parse, http.server, functools
 from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser(); ap.add_argument("site"); ap.add_argument("--expect-version", default=None); ap.add_argument("--out", default="/tmp/qa_out"); ap.add_argument("--chrome", default=None)
@@ -62,6 +62,10 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_highlights.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("highlight label unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP highlight label unit tests (node not installed)")
+try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.js (no throw, right shape, time budget)
+    r = subprocess.run(["node", os.path.join(HERE, "test_fuzz.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=120)
+    check("helper fuzz tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+except FileNotFoundError: print("SKIP helper fuzz tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -76,6 +80,10 @@ CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and
 # two references whose DOI resolves to a record with a different title (one of those records lists a retraction notice)
 REFS_DOI = ("Taylor, R. (2017). School gardens and reading scores in rural towns. Journal of Synthetic Tests, 3, 5-9. https://doi.org/10.5555/rn.other\n\n"
             "Lee, K. (2020). Weekend sleep and maths homework in teenagers. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean")
+# added 2026-12-16: a DOI-mismatch reference whose year and first author also differ from the DOI's record (rn.eoc: Brown 2018),
+# and a reference whose "(available at <DOI link>)" used to leave "(available at" in the parsed title (rn.clean: same title -> Record found)
+REFS_DIFF = ("Garcia, P. (2011). Ocean noise and the hearing of reef fish. Journal of Synthetic Tests, 9, 1-5. https://doi.org/10.5555/rn.eoc\n\n"
+             "Lee, K. (2020). A tidy study of garden snails (available at https://doi.org/10.5555/rn.clean).")
 OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
 REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
         "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
@@ -118,6 +126,32 @@ with sync_playwright() as p:
         pg.on("request", lambda r: ext.add(r.url.split("?")[0]) if not (r.url.startswith(B) or r.url.startswith("data:") or r.url.startswith("blob:")) else None)
         pg.route("**/*", mock); pg.add_init_script(f"try{{localStorage.setItem('aletheia.lang','{lang}')}}catch(e){{}}")
         return pg
+    # print view (added 2026-12-19): text must stay readable on white paper whatever theme is on screen (dark is the default).
+    # Every visible text element must reach WCAG contrast 4.5:1 (3:1 for large text) against white, since browsers drop
+    # backgrounds when printing. The wait lets the colour transitions on body/buttons finish after the media switch.
+    PRINT_JS = r"""() => {
+  const lum = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const parse = s => { const m = s.match(/[\d.]+/g) || [0, 0, 0, 1]; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const out = []; let n = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    if (el.closest('.sr-only,svg,[aria-hidden="true"]')) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (![...el.childNodes].some(t => t.nodeType === 3 && t.textContent.trim())) continue;
+    n++;
+    const c = parse(cs.color); const a = c[3];
+    const fg = [0, 1, 2].map(i => c[i] * a + 255 * (1 - a));   // paper is white: backgrounds are not printed by default
+    const L = lum(fg), ratio = (1.05) / (L + 0.05);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    if (ratio < (big ? 3 : 4.5)) out.push({ t: (el.tagName + '.' + el.className).slice(0, 40), txt: el.textContent.trim().slice(0, 30), ratio: +ratio.toFixed(2), col: cs.color });
+  }
+  return { n, bad: out };
+}"""
+    def print_low(pg):
+        pg.emulate_media(media="print"); pg.wait_for_timeout(700)
+        r = pg.evaluate(PRINT_JS); pg.emulate_media(media="screen"); pg.wait_for_timeout(100)
+        return r
 
     # 1. detector: version, Deep scan at General / High / Very high, models, ZH, PDF
     pg = page(); pg.goto(B + "index.html#detect"); pg.wait_for_timeout(1500)
@@ -170,7 +204,13 @@ with sync_playwright() as p:
         OBS.update({"sample_essay strong": hd["ns"], "sample_essay moderate": hd["nm"], "sample_essay human-like": hd["nh"], "sample_essay segment sentences": hd["nsg"], "sample_essay leads": hd["nld"]})
         okseg = hd["nsg"] > 0 and hd["bS"] == "solid" and "In a highlighted AI-like segment" in hd["lSeg"] and hd["lgSeg"] and hd["lgLead"] == (hd["nld"] > 0) and (hd["nld"] == 0 or hd["bL"] == "dashed") and hd["copy"] == "none"
         check("highlights: AI-like segments solid underline + sr label, legend matches", okseg, f"segai={hd['nsg']}({hd['bS']}) leads={hd['nld']}({hd['bL']}) legend={hd['lgSeg']}/{hd['lgLead']} label={hd['lSeg'][:45]!r} copy={hd['copy']}")
-        hoff = (hd["mH"], hd["lH"]); pg.check("#showHuman"); hon = pg.evaluate(HL); pg.uncheck("#showHuman")
+        RV = "() => document.querySelectorAll('#doc .s[tabindex]').length"
+        # a synthetic human-like sentence outside any segment (in sample_essay every human-like sentence is also in a segment)
+        pg.evaluate("() => { const p = document.createElement('p'); p.id = 'qaHuP'; p.innerHTML = '<span class=\"s human\" data-i=\"0\" id=qaHu>Synthetic.</span>'; document.getElementById('doc').appendChild(p); }")
+        HU = "() => document.getElementById('qaHu').getAttribute('tabindex')"
+        hoff = (hd["mH"], hd["lH"]); rvoff = pg.evaluate(RV); pg.check("#showHuman"); hon = pg.evaluate(HL); rvon = pg.evaluate(RV); huon = pg.evaluate(HU); pg.uncheck("#showHuman")
+        huoff = pg.evaluate(HU); rvback = pg.evaluate(RV); pg.evaluate("() => document.getElementById('qaHuP').remove()")
+        check("keyboard: human-like sentences join the keyboard list only while shown", rvoff == hd["nsg"] + hd["nld"] and rvon == rvoff + 1 and huon == "-1" and huoff is None and rvback == rvoff, f"off={rvoff} on={rvon} synthetic on={huon} off={huoff}")
         check("highlights: human-like marker and label only while shown", hd["nh"] > 0 and hoff[0] == "none" and "Human-like" not in hoff[1] and "○" in hon["mH"] and hon["lH"].startswith("Human-like signals"), f"human={hd['nh']} off={hoff} on={(hon['mH'], hon['lH'][:30])}")
         h2 = page(); h2.goto(B + "index.html#detect"); h2.wait_for_timeout(1000)
         h2.select_option("#sample", "ai"); h2.wait_for_timeout(300); h2.click("#go")
@@ -179,6 +219,41 @@ with sync_playwright() as p:
         fingerprint(re.sub(r"\s+", " ", h2.text_content("#deepPanel") or ""), "demo ai sample"); OBS.update({"demo ai sample strong": h3["ns"], "demo ai sample moderate": h3["nm"]})
         okh = h3["ns"] + h3["nm"] > 0 and h3["labelled"] == h3["ns"] + h3["nm"] and (h3["ns"] == 0 or ("▲" in h3["mS"] and h3["lS"].startswith("Strong AI-like signals: "))) and (h3["nm"] == 0 or ("△" in h3["mM"] and h3["lM"].startswith("Moderate AI-like signals: ")))
         check("highlights: shape marker and sr label on every strong/moderate sentence", okh, f"strong={h3['ns']} moderate={h3['nm']} labelled={h3['labelled']} marker={h3['mS']!r}/{h3['mM']!r} label={h3['lS'][:30]!r}")
+        # 1d. keyboard access to sentence details (2026-12-17): one Tab stop, arrows/Home/End, Enter shows #detail, Escape closes
+        # (2026-12-20 review: #detail sits inside an always-rendered polite live region #detailLive, so it is announced when shown)
+        try:
+            KB = """() => { const ae = document.activeElement, all = [...document.querySelectorAll('#doc .s')], hu = document.getElementById('doc').classList.contains('showhuman');
+                const want = all.filter(x => x.matches('.strong,.moderate,.segai') || (hu && x.matches('.human'))), rov = [...document.querySelectorAll('#doc .s[tabindex]')];
+                const d = document.getElementById('detail');
+                return { want: want.length, rov: rov.length, zero: document.querySelectorAll('#doc .s[tabindex="0"]').length, idx: rov.indexOf(ae), onS: !!(ae && ae.matches && ae.matches('#doc .s')),
+                  role: rov[0] ? rov[0].getAttribute('role') : '', same: want.every((x, i) => rov[i] === x), det: getComputedStyle(d).display, live: (() => { const w = d.parentElement && d.parentElement.closest('[aria-live]'); return w && getComputedStyle(w).display !== 'none' && !d.hasAttribute('aria-live') ? w.getAttribute('aria-live') : null; })(), drole: d.getAttribute('role'),
+                  dtxt: d.textContent.slice(0, 200), atxt: ae && ae.dataset && ae.dataset.i != null ? (() => { const c = ae.cloneNode(true); c.querySelectorAll('.sr-only').forEach(x => x.remove()); return c.textContent.trim(); })() : '', sel: ae && ae.classList ? ae.classList.contains('sel') : false, focVis: ae && ae.matches ? ae.matches(':focus-visible') : false }; }"""
+            h2.focus("#showHuman"); h2.keyboard.press("Tab"); h2.wait_for_timeout(100); k0 = h2.evaluate(KB)
+            h2.keyboard.press("ArrowDown"); h2.wait_for_timeout(60); k1 = h2.evaluate(KB)
+            h2.keyboard.press("End"); h2.wait_for_timeout(60); k2 = h2.evaluate(KB)
+            h2.keyboard.press("Home"); h2.wait_for_timeout(60); h2.keyboard.press("ArrowLeft"); h2.wait_for_timeout(60); k3 = h2.evaluate(KB)
+            h2.keyboard.press("ArrowRight"); h2.keyboard.press("Enter"); h2.wait_for_timeout(100); k4 = h2.evaluate(KB)
+            h2.keyboard.press("Escape"); h2.wait_for_timeout(80); k5 = h2.evaluate(KB)
+            okk = (k0["want"] > 1 and k0["rov"] == k0["want"] and k0["same"] and k0["zero"] == 1 and k0["onS"] and k0["idx"] == 0 and k0["role"] == "button" and k0["focVis"]
+                   and k1["idx"] == 1 and k1["zero"] == 1 and k2["idx"] == k0["want"] - 1 and k3["idx"] == 0
+                   and k4["idx"] == 1 and k4["det"] == "block" and k4["live"] == "polite" and k4["drole"] == "region" and k4["sel"] and len(k4["atxt"]) > 5 and k4["atxt"][:40] in k4["dtxt"]
+                   and k5["det"] == "none" and not k5["sel"] and k5["idx"] == 1)
+            check("keyboard: sentence details reachable (Tab, arrows, Home/End, Enter, Escape)", okk, f"n={k0['want']} rov={k0['rov']} zero={k0['zero']} idx={[k['idx'] for k in (k0, k1, k2, k3, k4, k5)]} det={k4['det']}/{k5['det']} live={k4['live']}")
+            # human-like joins the keyboard list only while shown; a mouse click moves the Tab stop
+            h2.check("#showHuman"); h2.wait_for_timeout(60); kh = h2.evaluate(KB); h2.uncheck("#showHuman"); h2.wait_for_timeout(60); kh2 = h2.evaluate(KB)
+            h2.click("#doc .s[tabindex] >> nth=-1"); h2.wait_for_timeout(60)
+            kc = h2.evaluate("() => { const r = [...document.querySelectorAll('#doc .s[tabindex]')]; return [r.findIndex(x => x.getAttribute('tabindex') === '0'), r.length, document.querySelectorAll('#doc .s[tabindex=\"0\"]').length]; }")
+            with h2.expect_download() as dl: h2.click("#dlRep")
+            rep = open(dl.value.path(), encoding="utf-8").read()
+            okh2 = (kh["rov"] == kh["want"] and kh["same"] and kh["zero"] == 1 and kh2["rov"] == k0["want"] and kc[1] == k0["want"] and kc[0] == kc[1] - 1 and kc[2] == 1
+                    and 'class="s ' in rep and 'tabindex=' not in rep and 'role="button"' not in rep)
+            check("keyboard: list follows Show human-like, click moves the Tab stop, report has no keyboard attributes", okh2, f"human on={kh['rov']}/{kh['want']} off={kh2['rov']} click={kc} report_tabindex={'tabindex=' in rep}")
+            h2.evaluate("() => window.AletheiaLang.set('zh')"); h2.wait_for_timeout(300)
+            kz = h2.evaluate("() => { const h = document.getElementById('docKbHint'); return [h.innerText.trim(), document.getElementById('detail').getAttribute('aria-label'), getComputedStyle(h).display]; }")
+            h2.evaluate("() => window.AletheiaLang.set('en')"); h2.wait_for_timeout(300)
+            ke = h2.evaluate("() => [document.getElementById('docKbHint').innerText.trim(), document.getElementById('detail').getAttribute('aria-label')]")
+            check("keyboard: hint and details label in EN and ZH", kz[0].startswith("键盘：") and "Keyboard" not in kz[0] and kz[1] == "句子详情" and kz[2] != "none" and ke[0].startswith("Keyboard:") and ke[1] == "Sentence details", f"zh={kz} en={ke[0][:30]!r}/{ke[1]!r}")
+        except Exception as e: check("keyboard sentence-detail checks", False, str(e)[:160])
         h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
         fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
         h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
@@ -214,6 +289,10 @@ with sync_playwright() as p:
         txt = " ".join((x.extract_text() or "") for x in PdfReader(pdfp).pages)
         check("detector PDF", "undefined" not in txt and "NaN" not in txt and (A.expect_version is None or A.expect_version in txt), f"{len(txt)} chars")
     except Exception as e: check("detector PDF", False, str(e)[:120])
+    try:
+        r = print_low(pg); th = pg.evaluate("document.documentElement.dataset.theme")
+        check("detector result print view readable (dark theme on screen)", th == "dark" and r["n"] > 30 and not r["bad"], f"theme={th}, {r['n']} text elements, low contrast={r['bad'][:3]}")
+    except Exception as e: check("detector result print view readable (dark theme on screen)", False, str(e)[:160])
 
     # 2. similarity mode (mocked), EN and ZH
     for lang in ["en", "zh"]:
@@ -392,6 +471,26 @@ with sync_playwright() as p:
                       and "DOI 指向其他标题" in stats and "撤稿或关注声明" not in stats and "有 1 条参考文献" in summ and not eng)
             check(f"reference check {lang} DOI points to a different title", ok, f"doi={db}, soft={sb}, rn={rb}, box={soft}, stats={stats[-60:]!r}")
         except Exception as e: check(f"reference check {lang} DOI points to a different title", False, str(e)[:160])
+    # 3b3. (added 2026-12-16) DOI-mismatch records also list year / author differences (display only, status unchanged);
+    # a link inside "(available at …)" no longer stays in the parsed title, so the entry is a full match; the HTML report repeats "Differs:"
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS_DIFF); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); n = cards.count(); txt = [cards.nth(i).inner_text() for i in range(n)]
+            db = [cards.nth(i).locator(".doi-badge").count() for i in range(n)]
+            if lang == "en":
+                ok = (n == 2 and db == [1, 0] and "the DOI belongs to a record with a different title" in txt[0] and "year (2011 vs 2018)" in txt[0]
+                      and "author (garcia)" in txt[0] and "Record found" in txt[1] and "Differs" not in txt[1])
+                with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-html")
+                hp = os.path.join(A.out, "references_diff.html"); d.value.save_as(hp); html = open(hp, encoding="utf-8").read()
+                check("reference check HTML report lists differences", html.count('class="df"') == 1 and "year (2011 vs 2018)" in html and "author (garcia)" in html, str(html.count('class="df"')))
+            else:
+                ok = (n == 2 and db == [1, 0] and "年份（2011 与 2018）" in txt[0] and "作者（garcia）" in txt[0] and "差异项" not in txt[1]
+                      and not any(w in txt[0] for w in ["Differs", "year (", "author ("]))
+            check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", ok, " | ".join(x[-120:].replace("\n", " ") for x in txt)[:240])
+        except Exception as e: check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", False, str(e)[:160])
     m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")
     m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
     check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))
@@ -442,8 +541,57 @@ with sync_playwright() as p:
               and "rdHatch" in f["of"] and f["hb"] != f["hl"] and f["nf"] == f["hl"] and "不会被发送到任何地方" in f["chip"] and "网络请求" not in f["chip"])
         check("readability hatch by class survives forced colours; privacy chip EN/ZH", ok, f"normal={a}, forced={f}")
     except Exception as e: check("readability hatch by class survives forced colours; privacy chip EN/ZH", False, str(e)[:160])
+    # 2026-12-18: very many short sentences used to throw "Maximum call stack size exceeded" (Math.min spread) and a long
+    # run of initials or dots took seconds (found by test_fuzz.js). Both must now give a profile quickly and without page errors.
+    try:
+        h = page("en"); herr = []; h.on("pageerror", lambda e: herr.append(str(e)[:120])); h.goto(B + "readability.html"); h.wait_for_timeout(300)
+        h.evaluate("t => { document.getElementById('rd-text').value = t; }", "Go. " * 150000)
+        t0 = time.time(); h.click("#btn-run"); h.wait_for_selector("#results-panel:not(.hidden)", timeout=30000); big = time.time() - t0
+        st1 = h.inner_text("#rd-status")
+        h.evaluate("t => { document.getElementById('rd-text').value = t; }", "A. " * 20000 + "\n\n" + "." * 60000)
+        t0 = time.time(); h.click("#btn-run"); h.wait_for_function("s => document.getElementById('rd-status').innerText !== s", arg=st1, timeout=30000); odd = time.time() - t0
+        ok = not herr and re.sub(r"\D", "", st1) == "150000" and odd < 5
+        check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", ok, f"status={st1[:40]!r}, big={big:.1f}s, odd={odd:.1f}s, errors={herr[:2]}")
+    except Exception as e: check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", False, str(e)[:160])
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
+
+    # 3e. print view of the tool pages with results (added 2026-12-19): tools.css used to keep the dark palette in print
+    # (light grey text on white, contrast down to 1.15:1). Also the Readability print layout: no input panel, header or
+    # Print button; histogram hatch and underline styles kept; the printed PDF has the profile.
+    try:
+        bad = []
+        for url, prep in [("readability.html", lambda q: (q.fill("#rd-text", ESSAY), q.click("#btn-run"), q.wait_for_selector("#results-panel:not(.hidden)"))),
+                          ("references.html", lambda q: (q.fill("#entries-box", REFS), q.click("#btn-check"), q.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000))),
+                          ("process.html", lambda q: (q.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")), q.wait_for_selector("#main-results:not(.hidden)", timeout=60000))),
+                          ("similarity.html", lambda q: None)]:
+            for lang in ["en", "zh"]:
+                q = page(lang); q.goto(B + url); q.wait_for_timeout(400); prep(q); q.wait_for_timeout(400)
+                r = print_low(q)
+                if r["n"] < 5 or r["bad"]: bad.append(f"{url} {lang}: n={r['n']} {r['bad'][:2]}")
+                q.close()
+        check("tool pages print readable in the dark theme (EN/ZH, with results)", not bad, "; ".join(bad)[:300] or "4 pages x 2 languages")
+    except Exception as e: check("tool pages print readable in the dark theme (EN/ZH, with results)", False, str(e)[:160])
+    try:
+        out = {}
+        for lang in ["en", "zh"]:
+            q = page(lang); q.goto(B + "readability.html"); q.wait_for_timeout(300); q.fill("#rd-text", ESSAY); q.click("#btn-run"); q.wait_for_timeout(400)
+            q.emulate_media(media="print"); q.wait_for_timeout(700)
+            out[lang] = q.evaluate("""() => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; };
+                const o = document.querySelector('#rd-hist rect.bar.over'), l = document.querySelector('#rd-doc .rl-long, #rd-doc .rl-vlong');
+                return { input: v('#input-panel'), header: v('header.top'), btn: [...document.querySelectorAll('.no-print')].some(e => e.getClientRects().length),
+                         hatch: o ? getComputedStyle(o).fill : '', ul: l ? getComputedStyle(l).textDecorationStyle : '', pca: l ? getComputedStyle(l).printColorAdjust : '',
+                         doc: getComputedStyle(document.getElementById('rd-doc')).maxHeight }; }""")
+            pp = os.path.join(A.out, f"readability_print_{lang}.pdf"); q.pdf(path=pp)
+            from pypdf import PdfReader
+            out[lang]["pdf"] = re.sub(r"\s+", " ", " ".join((x.extract_text() or "") for x in PdfReader(pp).pages))
+            q.close()
+        e, z = out["en"], out["zh"]
+        ok = all(not x["input"] and not x["header"] and not x["btn"] and "rdHatch" in x["hatch"] and x["ul"] in ("dotted", "double") and x["pca"] == "exact" and x["doc"] == "none" for x in (e, z))
+        zp = re.sub(r"\s+", "", unicodedata.normalize("NFKC", z["pdf"]))   # Chrome's PDF text uses CJK radical code points; NFKC maps them back
+        ok = ok and "Sentence lengths" in e["pdf"] and "Longest sentences" in e["pdf"] and "Analyse" not in e["pdf"] and "Print" not in e["pdf"] and "易读性概况" in zp and "带斜线的橙色柱子" in zp and "打印" not in zp
+        check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", ok, f"en={ {k: v for k, v in e.items() if k != 'pdf'} }, zh={ {k: v for k, v in z.items() if k != 'pdf'} }, zh pdf={zp[:40]!r}")
+    except Exception as e: check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", False, str(e)[:160])
 
     # 3d. upload fuzz (added 2026-12-11): malformed .docx files from make_fuzz.py must give a readable EN/ZH message,
     # never a page error, a hang, raw library text or (for a damaged body) a silent empty report; valid odd files still load.
