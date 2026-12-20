@@ -220,12 +220,13 @@ with sync_playwright() as p:
         okh = h3["ns"] + h3["nm"] > 0 and h3["labelled"] == h3["ns"] + h3["nm"] and (h3["ns"] == 0 or ("▲" in h3["mS"] and h3["lS"].startswith("Strong AI-like signals: "))) and (h3["nm"] == 0 or ("△" in h3["mM"] and h3["lM"].startswith("Moderate AI-like signals: ")))
         check("highlights: shape marker and sr label on every strong/moderate sentence", okh, f"strong={h3['ns']} moderate={h3['nm']} labelled={h3['labelled']} marker={h3['mS']!r}/{h3['mM']!r} label={h3['lS'][:30]!r}")
         # 1d. keyboard access to sentence details (2026-12-17): one Tab stop, arrows/Home/End, Enter shows #detail, Escape closes
+        # (2026-12-20 review: #detail sits inside an always-rendered polite live region #detailLive, so it is announced when shown)
         try:
             KB = """() => { const ae = document.activeElement, all = [...document.querySelectorAll('#doc .s')], hu = document.getElementById('doc').classList.contains('showhuman');
                 const want = all.filter(x => x.matches('.strong,.moderate,.segai') || (hu && x.matches('.human'))), rov = [...document.querySelectorAll('#doc .s[tabindex]')];
                 const d = document.getElementById('detail');
                 return { want: want.length, rov: rov.length, zero: document.querySelectorAll('#doc .s[tabindex="0"]').length, idx: rov.indexOf(ae), onS: !!(ae && ae.matches && ae.matches('#doc .s')),
-                  role: rov[0] ? rov[0].getAttribute('role') : '', same: want.every((x, i) => rov[i] === x), det: getComputedStyle(d).display, live: d.getAttribute('aria-live'), drole: d.getAttribute('role'),
+                  role: rov[0] ? rov[0].getAttribute('role') : '', same: want.every((x, i) => rov[i] === x), det: getComputedStyle(d).display, live: (() => { const w = d.parentElement && d.parentElement.closest('[aria-live]'); return w && getComputedStyle(w).display !== 'none' && !d.hasAttribute('aria-live') ? w.getAttribute('aria-live') : null; })(), drole: d.getAttribute('role'),
                   dtxt: d.textContent.slice(0, 200), atxt: ae && ae.dataset && ae.dataset.i != null ? (() => { const c = ae.cloneNode(true); c.querySelectorAll('.sr-only').forEach(x => x.remove()); return c.textContent.trim(); })() : '', sel: ae && ae.classList ? ae.classList.contains('sel') : false, focVis: ae && ae.matches ? ae.matches(':focus-visible') : false }; }"""
             h2.focus("#showHuman"); h2.keyboard.press("Tab"); h2.wait_for_timeout(100); k0 = h2.evaluate(KB)
             h2.keyboard.press("ArrowDown"); h2.wait_for_timeout(60); k1 = h2.evaluate(KB)

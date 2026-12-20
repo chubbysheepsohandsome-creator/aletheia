@@ -245,7 +245,7 @@ textarea#input::placeholder{color:var(--fg-3)}
 .covpct{font:600 40px/1 var(--serif);min-width:96px}
 .s.strong{background:var(--hl-strong)} .s.moderate{background:var(--hl-moderate)} .showhuman .s.human{background:var(--hl-human)}
 .s:hover,.s.sel{outline:1px solid var(--accent);outline-offset:2px}
-.s:focus{outline:none}.s:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}.kbhint{margin-top:-4px}
+.s:focus:not(:focus-visible):not(.sel){outline:none}.s:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}.kbhint{margin-top:-4px}
 @media (forced-colors:active){.s:focus-visible{outline-color:Highlight}}
 .modelbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-4px 0 18px;padding:10px 14px;background:var(--bg-3);border-radius:14px}
 .modelbar .mb-l{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3)}
@@ -785,7 +785,7 @@ table.evt td,table.sig td{vertical-align:top}
         <div>
           <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p><p class="sub kbhint" id="docKbHint"><span class="en-i">Keyboard: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below, and Escape to close them.</span><span class="zh-i">键盘：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在下方显示详情，按 Esc 关闭。</span></p>
             <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i><b class="lgmk" aria-hidden="true">▲</b>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i><b class="lgmk" aria-hidden="true">△</b>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i><b class="lgmk" aria-hidden="true">○</b>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><span id="lgSeg" hidden><i class="lgline" aria-hidden="true"></i><em class="en-i">AI-like segment (solid underline)</em><em class="zh-i">AI 式片段（实线下划线）</em></span><span id="lgLead" hidden><i class="lgline lead" aria-hidden="true"></i><em class="en-i">Screening lead (dashed underline)</em><em class="zh-i">筛查线索（虚线下划线）</em></span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
-            <div class="doc" id="doc"></div><div class="detail" id="detail" role="region" aria-live="polite" aria-label="Sentence details"></div></div>
+            <div class="doc" id="doc"></div><div id="detailLive" aria-live="polite"><div class="detail" id="detail" role="region" aria-label="Sentence details"></div></div></div>
           <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2>Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p>
             <div class="pbars" id="pbars"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
           <div class="panel sec"><p class="sec-k">05 · Evidence</p><h2>Evidence</h2><p class="sub">The first row is the trained model that decides the result; the others are the interpretable signals it is built on.</p><div class="tscroll"><table class="ev" id="ev"></table></div></div>
@@ -1235,12 +1235,12 @@ table.evt td,table.sig td{vertical-align:top}
   <div class="content changelog">
   <h2>V1.9 (11 November – 20 December 2026)</h2>
   <div class="cl"><h3>V1.9.12 <span>20 Dec 2026 · Keyboard access to sentence details, cleaner reference reading, printing</span></h3><ul>
-    <li><b>Sentence details by keyboard.</b> On the Detect page, the details of a highlighted sentence can now be opened without a mouse: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below the document, and Escape to close them. Screen readers announce the details when they appear. A short hint under the document explains this.</li>
-    <li><b>Reference Check reads references more cleanly.</b> Titles no longer keep leftovers such as “(available at”, “Retrieved from” or a bracketed description like “[Report]”, and a link is never taken as the journal or publisher. Because of this, a few references that used to show as “Close match” may now show as “Record found”. The matching rules are the same. When a DOI points to a record with a different title, the result now also lists year and author differences, and the HTML report repeats these differences.</li>
-    <li><b>Readability Profile handles very long texts.</b> Very long texts (for example more than 150 000 sentences) no longer stop with an error, and long runs of initials or dots no longer slow the page down. Results for normal texts are the same as before. New automated robustness tests check the Reference Check and Readability helpers with unusual input.</li>
+    <li><b>Sentence details by keyboard.</b> On the Detect page, the details of a highlighted sentence can now be opened without a mouse: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below the document, and Escape to close them. Screen readers announce the details when they appear. A short hint above the document explains this.</li>
+    <li><b>Reference Check reads references more cleanly.</b> Titles no longer keep leftovers such as “(available at” or “Retrieved from”, or a bracketed description like “[Report]”. Because of this, the result for a few references may change, usually from “Close match” to “Record found”. The matching rules are the same. When a DOI points to a record with a different title, the result now also lists year and author differences, and the HTML report repeats these differences.</li>
+    <li><b>Readability Profile handles very long texts.</b> Very long texts (for example more than 150 000 sentences) no longer stop with an error, and long runs of initials or dots no longer slow the page down. Results for ordinary texts do not change. New automated robustness tests check the Reference Check and Readability helpers with unusual input.</li>
     <li><b>Printing.</b> Printed pages now use dark text on white paper in every theme, on the Detect page and on all four tools. Reference Check badges are easier to read in the light theme.</li>
     <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
-    <li><b>Limits.</b> The hover box over a sentence cannot yet be closed with Escape, and the “Passages driving the result” list and the paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
+    <li><b>Limits.</b> The hover box over a sentence cannot yet be closed with Escape, and the paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
   </ul></div>
   <div class="cl"><h3>V1.9.11 <span>13 Dec 2026 · Phrases searched, DOI title check, clearer highlights, file messages</span></h3><ul>
     <li><b>Similarity: see which phrases were searched.</b> In Similarity mode on the Detect page, a collapsible list under the highlighted document shows every phrase that was sent online, in your own wording, where it was sent (Wikipedia, OpenAlex or web search) and which sources it counted for. These are the only parts of your text that left the browser. The PDF gets the same list as a last page. Matching and percentages are unchanged.</li>
@@ -1444,13 +1444,13 @@ table.evt td,table.sig td{vertical-align:top}
   <div class="page-head"><p class="eyebrow">更新日志</p><h1>V1.0 以来的每一次更新。</h1><p>最新的在最上面。每一条都写明改了什么、为什么改，以及对你的结果意味着什么。除非另有说明，数字都来自模型从未见过的测试文本；样本很小的会标出来。</p></div>
   <div class="content changelog">
   <h2>V1.9（2026 年 11 月 11 日 – 12 月 20 日）</h2>
-  <div class="cl"><h3>V1.9.12 <span>2026 年 12 月 20 日 · 用键盘查看句子详情、更准确地读取参考文献、打印</span></h3><ul>
-    <li><b>可以用键盘查看句子详情。</b>在检测页上，不用鼠标也能打开高亮句子的详情：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在文档下方显示详情，按 Esc 关闭。详情出现时，读屏软件会读出来。文档下方有一行简短的提示说明这些按键。</li>
-    <li><b>参考文献核查读取得更干净。</b>标题里不再残留“(available at”“Retrieved from”或“[Report]”这类方括号说明，链接也不会再被当成期刊或出版者。因此，少数以前显示为“高度相似”的参考文献，现在可能显示为“找到匹配记录”。匹配规则没有变化。如果 DOI 指向标题不同的记录，结果现在还会列出年份和作者的差异，HTML 报告里也会写出这些差异。</li>
-    <li><b>易读性概况可以处理很长的文本。</b>很长的文本（例如超过 15 万个句子）不会再报错停止，连续很多首字母缩写或圆点也不会再让页面变慢。普通文本的结果和以前完全相同。新增的自动健壮性测试会用各种异常输入检查参考文献核查和易读性概况的辅助代码。</li>
+  <div class="cl"><h3>V1.9.12 <span>2026 年 12 月 20 日 · 用键盘查看句子详情、更干净地读取参考文献、打印</span></h3><ul>
+    <li><b>可以用键盘查看句子详情。</b>在检测页上，不用鼠标也能打开高亮句子的详情：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在文档下方显示详情，按 Esc 关闭。详情出现时，读屏软件会读出来。文档上方有一行简短的提示说明这些按键。</li>
+    <li><b>参考文献核查读取得更干净。</b>标题里不再残留“(available at”“Retrieved from”这类片段，也不再带“[Report]”这类方括号说明。因此，少数参考文献的结果可能会改变，通常是从“高度相似”变为“找到匹配记录”。匹配规则没有变化。如果 DOI 指向标题不同的记录，结果现在还会列出年份和作者的差异，HTML 报告里也会写出这些差异。</li>
+    <li><b>易读性概况可以处理很长的文本。</b>很长的文本（例如超过 15 万个句子）不会再报错停止，连续很多首字母缩写或句点也不会再让页面变慢。普通文本的结果不变。新增的自动健壮性测试会用各种异常输入检查参考文献核查和易读性概况的辅助代码。</li>
     <li><b>打印。</b>无论使用哪种主题，检测页和四个工具页打印出来都是白底深色文字。浅色主题下，参考文献核查的标签更容易看清。</li>
     <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
-    <li><b>局限。</b>鼠标悬停时出现的句子提示框还不能用 Esc 关闭；“影响结果的关键句”列表和段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
+    <li><b>局限。</b>鼠标悬停时出现的句子提示框还不能用 Esc 关闭；段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
   </ul></div>
   <div class="cl"><h3>V1.9.11 <span>2026 年 12 月 13 日 · 已搜索短语、DOI 标题核对、更清楚的高亮、文件提示</span></h3><ul>
     <li><b>相似度：可以看到搜索了哪些短语。</b>在检测页的相似度模式中，高亮文档下方有一个可展开的列表，列出每个发送到网上的短语（保留你原来的写法）、它被发送到哪里（Wikipedia、OpenAlex 或网络搜索），以及它计入了哪些来源。离开浏览器的只有这些部分。PDF 的最后一页也附上同样的列表。匹配方式和百分比都没有变化。</li>
@@ -2639,9 +2639,9 @@ function bindSentences(r){
   };
   // 2026-12-17: keyboard access to sentence details (display only; no scoring change). One Tab stop inside the
   // document (roving tabindex over the highlighted sentences, or every sentence when none is highlighted);
-  // arrows / Home / End move, Enter or Space shows the details below (#detail is a polite live region), Escape closes.
+  // arrows / Home / End move, Enter or Space shows the details below (#detail sits in an always-rendered polite live region, #detailLive), Escape closes.
   $("#doc").onkeydown = (e) => {
-    const el = e.target.closest && e.target.closest(".s[tabindex]"); if (!el) return;
+    const el = e.target.closest && e.target.closest(".s[tabindex]"); if (!el || e.altKey || e.ctrlKey || e.metaKey) return;
     const L = kbList(), i = L.indexOf(el);
     let j = -1;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") j = Math.min(L.length - 1, i + 1);
@@ -2707,7 +2707,7 @@ function downloadReportEn(r){
   const html = `<!DOCTYPE html><html data-theme="${document.documentElement.dataset.theme}"><head><meta charset="utf-8"><title>ALETHEIA report</title><style>${css} body{padding:30px} .s{cursor:default}</style></head><body class="wrap">
   <h1 style="font-family:var(--serif)">ALETHEIA Detect report</h1>
   <div class="card panel">${$("#deepPanel").innerHTML.replace(/<div id="pdfBox"[\s\S]*$/, "")}</div><div class="res-grid"><aside class="card summary" style="position:static">${$("#summary").innerHTML.replace(/<div class="actions">[\s\S]*?<\/div>\s*<div class="count" id="copyMsg"[^>]*><\/div>/, "")}</aside>
-  <div><div class="card panel"><h2>Highlighted document</h2><div class="doc" style="max-height:none">${$("#doc").innerHTML.replace(/ (?:tabindex|role|aria-controls)="[^"]*"/g, "")}</div></div>
+  <div><div class="card panel"><h2>Highlighted document</h2><div class="doc" style="max-height:none">${(() => { const c = $("#doc").cloneNode(true); c.querySelectorAll("[tabindex],[role],[aria-controls]").forEach(x => { x.removeAttribute("tabindex"); x.removeAttribute("role"); x.removeAttribute("aria-controls"); }); return c.innerHTML; })()}</div></div>
   <div class="card panel"><h2>Evidence</h2><table class="ev">${$("#ev").innerHTML}</table></div>
   <div class="disclaimer">A detector score is not proof of who wrote a document. Do not use it as the sole basis for any decision.</div></div></div></body></html>`;
   const a = document.createElement("a");

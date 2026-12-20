@@ -56,13 +56,17 @@
     return out;
   }
 
+  const RE_SPLIT_SRC = "([.!?\\u2026]+)([\"'\\u201d\\u2019)\\]]*)(\\s+)(?=[\"'\\u201c\\u2018(\\[]?[A-Z0-9\\u3400-\\u9fff])|([\\u3002\\uff01\\uff1f!?\\uff1b\\u2026]+)([\"'\\u201d\\u2019\\u300d\\u300f)\\uff09]*)";
+  let RE_LB = null; try { RE_LB = new RegExp("(?<![.!?\\u2026])" + RE_SPLIT_SRC); } catch (e) { RE_LB = null; }
   // Split one chunk into sentences (English and Chinese punctuation).
   function splitChunk(chunk) {
     const s = chunk.replace(/\s+/g, " ").trim(); if (!s) return [];
     const out = []; let start = 0;
     // (?<!…) starts a match only at the start of a run of end marks, so a long run ("......") is not re-scanned
     // from every position inside it; a match starting inside the run could never succeed anyway (same end).
-    const re = /(?<![.!?\u2026])([.!?\u2026]+)(["'\u201d\u2019)\]]*)(\s+)(?=["'\u201c\u2018(\[]?[A-Z0-9\u3400-\u9fff])|([\u3002\uff01\uff1f!?\uff1b\u2026]+)(["'\u201d\u2019\u300d\u300f)\uff09]*)/g;
+    // Built with RegExp() so browsers without lookbehind (Safari < 16.4) still parse this file; they get the same pattern
+    // without the lookbehind (the V1.9.11 splitting, only slower on very long runs of end marks).
+    const re = new RegExp(RE_LB ? RE_LB.source : RE_SPLIT_SRC, "g");
     let m;
     while ((m = re.exec(s))) {
       if (m[1]) {

@@ -46,7 +46,9 @@
     const urlMatch = cleaned.match(/https?:\/\/[^\s<>"\)]+/i);
     let url = urlMatch ? urlMatch[0].replace(/[.,;]+$/, '') : '';
     // A link written as "[https://…]" must not keep the closing square bracket.
-    while (/\]$/.test(url) && (url.match(/\]/g) || []).length > (url.match(/\[/g) || []).length) url = url.slice(0, -1).replace(/[.,;]+$/, '');
+    // Count the brackets once (a loop that recounts was quadratic on input ending in thousands of "]").
+    let extra = (url.match(/\]/g) || []).length - (url.match(/\[/g) || []).length;
+    while (extra > 0 && /\]$/.test(url)) { url = url.slice(0, -1).replace(/[.,;]+$/, ''); extra--; }
     let domain = '';
     if (url) {
       try { domain = new URL(url).hostname; } catch (e) { domain = url; }

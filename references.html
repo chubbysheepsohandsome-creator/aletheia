@@ -86,6 +86,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
    These darker shades keep 5:1 or more on the tinted badge and on white paper. */
 [data-theme="light"] .b-ver{color:#2E6B12}[data-theme="light"] .b-cls,[data-theme="light"] .b-eoc,[data-theme="light"] .b-doi{color:#7A5200}
 [data-theme="light"] .b-not,[data-theme="light"] .b-rtr{color:#A8352F}[data-theme="light"] .b-web{color:#1B6475}
+.parsed-meta.diffline{color:#e2c675}[data-theme="light"] .parsed-meta.diffline{color:#7A5200}@media print{html[data-theme] .parsed-meta.diffline{color:#7A5200}}
 @media print{html[data-theme] .b-ver{color:#2E6B12}html[data-theme] .b-cls,html[data-theme] .b-eoc,html[data-theme] .b-doi{color:#7A5200}html[data-theme] .b-not,html[data-theme] .b-rtr{color:#A8352F}html[data-theme] .b-web{color:#1B6475}}
 .b-soft{background:transparent;color:var(--fg-2);border:1px dashed var(--fg-3);margin-left:6px}
 .doi-note{margin-top:6px;font-size:12.5px;color:var(--fg-2);line-height:1.5}
@@ -924,8 +925,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
 
         if (r.diffs && r.diffs.length) {
           const dEl = document.createElement('div');
-          dEl.className = 'parsed-meta';
-          dEl.style.color = '#e2c675';
+          dEl.className = 'parsed-meta diffline';
           dEl.textContent = t('diffPrefix') + r.diffs.map(diffText).filter(Boolean).join(t('listSep'));
           right.appendChild(dEl);
         }
