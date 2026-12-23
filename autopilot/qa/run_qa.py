@@ -66,6 +66,10 @@ try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.
     r = subprocess.run(["node", os.path.join(HERE, "test_fuzz.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=120)
     check("helper fuzz tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP helper fuzz tests (node not installed)")
+try:  # added 2026-12-23: Reference Check CSV cells (formula-injection guard) and the English "differences" column
+    r = subprocess.run(["node", os.path.join(HERE, "test_refcsv.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("reference CSV unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+except FileNotFoundError: print("SKIP reference CSV unit tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -460,7 +464,7 @@ with sync_playwright() as p:
                       and "Retraction / concern notices" not in stats and "1 reference(s) have a DOI" in summ and "matched record" not in summ)
                 with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
                 cp = os.path.join(A.out, "references_doi.csv"); d.value.save_as(cp); csv = open(cp, encoding="utf-8").read()
-                ok_csv = csv.splitlines()[0].endswith('"doi_title_mismatch"') and "[record of the cited DOI; title differs] retraction 10.5555/rn.othernotice [retraction-watch]" in csv and csv.count('"yes"') == 2
+                ok_csv = csv.splitlines()[0].endswith('"doi_title_mismatch","differences"') and "[record of the cited DOI; title differs] retraction 10.5555/rn.othernotice [retraction-watch]" in csv and csv.count('"yes"') == 2
                 check("reference check CSV marks DOI title mismatch", ok_csv, csv.splitlines()[0][-60:])
                 with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-html")
                 hp = os.path.join(A.out, "references_doi.html"); d.value.save_as(hp); html = open(hp, encoding="utf-8").read()
@@ -489,6 +493,15 @@ with sync_playwright() as p:
             else:
                 ok = (n == 2 and db == [1, 0] and "年份（2011 与 2018）" in txt[0] and "作者（garcia）" in txt[0] and "差异项" not in txt[1]
                       and not any(w in txt[0] for w in ["Differs", "year (", "author ("]))
+            # added 2026-12-23: the CSV has a "differences" column, in English in both page languages (like its header and notices)
+            with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+            cp = os.path.join(A.out, f"references_diff_{lang}.csv"); d.value.save_as(cp)
+            import csv as _csv
+            rows = list(_csv.reader(open(cp, encoding="utf-8", newline="")))
+            hd = rows[0]; di = hd.index("differences") if "differences" in hd else -1
+            ok_c = (di == len(hd) - 1 and len(rows) == 3 and all(len(r) == len(hd) for r in rows)
+                    and rows[1][di] == "the DOI belongs to a record with a different title; year (2011 vs 2018); author (garcia)" and rows[2][di] == "")
+            check(f"reference check {lang} CSV differences column (English)", ok_c, repr([r[di] for r in rows[1:]] if di >= 0 else hd[-3:])[:200])
             check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", ok, " | ".join(x[-120:].replace("\n", " ") for x in txt)[:240])
         except Exception as e: check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", False, str(e)[:160])
     m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")

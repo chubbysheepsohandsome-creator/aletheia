@@ -573,12 +573,14 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
     if (!r || !r.doiMismatch || !r.match) return null;
     return RN.level(r.match.notices);
   }
-  function diffText(d) {
+  // tr: translation function; the CSV passes an English one so its columns stay in one language (like its header and notices).
+  function diffText(d, tr) {
+    tr = tr || t;
     if (!d || typeof d !== 'object') return String(d == null ? '' : d);
-    if (d.k === 'year') return t('diffYear', { a: d.a, b: d.b });
-    if (d.k === 'author') return t('diffAuthor', { a: d.a });
-    if (d.k === 'title') return t('diffTitle', { pct: d.v });
-    if (d.k === 'doiTitle') return t('diffDoiTitle');
+    if (d.k === 'year') return tr('diffYear', { a: d.a, b: d.b });
+    if (d.k === 'author') return tr('diffAuthor', { a: d.a });
+    if (d.k === 'title') return tr('diffTitle', { pct: d.v });
+    if (d.k === 'doiTitle') return tr('diffDoiTitle');
     return '';
   }
   const levelLabel = lvl => lvl === 'concern' ? t('rnConcern') : lvl === 'reinstated' ? t('rnReinstated') : t('rnRetracted');
@@ -926,7 +928,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
         if (r.diffs && r.diffs.length) {
           const dEl = document.createElement('div');
           dEl.className = 'parsed-meta diffline';
-          dEl.textContent = t('diffPrefix') + r.diffs.map(diffText).filter(Boolean).join(t('listSep'));
+          dEl.textContent = t('diffPrefix') + r.diffs.map(d => diffText(d)).filter(Boolean).join(t('listSep'));
           right.appendChild(dEl);
         }
 
@@ -984,14 +986,23 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
     return box;
   }
 
+  // A cell that starts with = + - @, a tab or a carriage return can be read as a formula by Excel,
+  // LibreOffice and Google Sheets. Matched titles come from Crossref/OpenAlex records, so a leading
+  // apostrophe keeps such a cell as plain text (OWASP CSV injection guidance). Numbers stay numbers.
   function csvCell(v) {
-    const s = String(v == null ? '' : v);
+    let s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+(?:\.\d+)?$/.test(s)) s = "'" + s;
     return '"' + s.replace(/"/g, '""') + '"';
   }
+  const tEn = (k, vars) => {
+    let s = I18N.en[k] || k;
+    if (vars) for (const key in vars) s = s.replace('{' + key + '}', vars[key]);
+    return s;
+  };
 
   $('btn-dl-csv').addEventListener('click', () => {
     if (!results.length) return;
-    const header = ['index', 'status', 'similarity', 'entry', 'parsed_doi', 'parsed_year', 'matched_source', 'matched_title', 'matched_authors', 'matched_year', 'matched_venue', 'matched_doi', 'notices', 'doi_title_mismatch'];
+    const header = ['index', 'status', 'similarity', 'entry', 'parsed_doi', 'parsed_year', 'matched_source', 'matched_title', 'matched_authors', 'matched_year', 'matched_venue', 'matched_doi', 'notices', 'doi_title_mismatch', 'differences'];
     const lines = [header.map(csvCell).join(',')];
     results.forEach((r, i) => {
       const m = r.match || {};
@@ -1009,7 +1020,8 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
         m.venue || '',
         m.doi || '',
         noticeLevel(r) ? RN.describe(m.notices) : doiNoticeLevel(r) ? '[record of the cited DOI; title differs] ' + RN.describe(m.notices) : '',
-        r.doiMismatch ? 'yes' : ''
+        r.doiMismatch ? 'yes' : '',
+        (r.diffs || []).map(d => diffText(d, tEn)).filter(Boolean).join('; ')
       ].map(csvCell).join(','));
     });
     const a = document.createElement('a');
@@ -1036,7 +1048,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
         + (lvl ? `<br><span class="rn">${escHtml(levelLabel(lvl))}: ${escHtml(RN.describe(m.notices))}</span>`
           : dLvl ? `<br><span class="dm">${escHtml(t('rnDoiBadge'))} (${escHtml(levelLabel(dLvl))}): ${escHtml(RN.describe(m.notices))}</span>` : '');
       // Same "Differs:" line as on the page (added 2026-12-16), so the saved report shows year / author / title differences too.
-      const dTxt = (m && r.diffs && r.diffs.length) ? r.diffs.map(diffText).filter(Boolean).join(t('listSep')) : '';
+      const dTxt = (m && r.diffs && r.diffs.length) ? r.diffs.map(d => diffText(d)).filter(Boolean).join(t('listSep')) : '';
       const dHtml = dTxt ? `<br><span class="df">${escHtml(t('diffPrefix') + dTxt)}</span>` : '';
       return `<tr><td>${i + 1}</td><td>${escHtml(label)}</td><td>${escHtml(r.entry.raw)}</td><td>${mHtml}${dHtml}${nHtml}</td></tr>`;
     }).join('');
