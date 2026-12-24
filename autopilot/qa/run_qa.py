@@ -258,6 +258,30 @@ with sync_playwright() as p:
             ke = h2.evaluate("() => [document.getElementById('docKbHint').innerText.trim(), document.getElementById('detail').getAttribute('aria-label')]")
             check("keyboard: hint and details label in EN and ZH", kz[0].startswith("键盘：") and "Keyboard" not in kz[0] and kz[1] == "句子详情" and kz[2] != "none" and ke[0].startswith("Keyboard:") and ke[1] == "Sentence details", f"zh={kz} en={ke[0][:30]!r}/{ke[1]!r}")
         except Exception as e: check("keyboard sentence-detail checks", False, str(e)[:160])
+        # 1e. hover tooltip (2026-12-24, WCAG 1.4.13): hoverable (pointer can move onto it), dismissible (Escape, pointer not moved), persistent
+        try:
+            TP = """() => { const t = document.getElementById('tip'), cs = getComputedStyle(t), r = t.getBoundingClientRect(), d = document.getElementById('detail');
+                return { vis: cs.display !== 'none', pe: cs.pointerEvents, txt: t.textContent.slice(0, 80), top: r.top, bottom: r.bottom, left: r.left, right: r.right, det: getComputedStyle(d).display }; }"""
+            LN = """(n) => { const el = [...document.querySelectorAll('#doc .s.strong, #doc .s.moderate')][n]; el.scrollIntoView({block: 'center'}); const q = el.getClientRects()[0]; return { x: q.left + Math.min(20, q.width / 2), y: (q.top + q.bottom) / 2, top: q.top, bottom: q.bottom }; }"""
+            h2.mouse.move(5, 5); h2.wait_for_timeout(400)
+            a = h2.evaluate(LN, 0); h2.wait_for_timeout(150); h2.mouse.move(a["x"], a["y"]); h2.wait_for_timeout(120); t0 = h2.evaluate(TP)
+            onLine = t0["vis"] and (t0["top"] >= a["bottom"] - 1 or t0["bottom"] <= a["top"] + 1)
+            cx, cy = (t0["left"] + t0["right"]) / 2, (t0["top"] + t0["bottom"]) / 2
+            h2.mouse.move(cx, cy, steps=12); h2.wait_for_timeout(500); t1 = h2.evaluate(TP)
+            h2.mouse.move(a["x"], a["y"], steps=6); h2.wait_for_timeout(120); h2.keyboard.press("Escape"); h2.wait_for_timeout(80); t2 = h2.evaluate(TP)
+            h2.mouse.move(a["x"] + 2, a["y"]); h2.wait_for_timeout(400); t3 = h2.evaluate(TP)
+            b2 = h2.evaluate(LN, 3); h2.wait_for_timeout(150); h2.mouse.move(b2["x"], b2["y"], steps=4); h2.wait_for_timeout(450); t4 = h2.evaluate(TP)
+            h2.mouse.move(5, 5, steps=4); h2.wait_for_timeout(100); t5a = h2.evaluate(TP); h2.wait_for_timeout(400); t5 = h2.evaluate(TP)
+            okt = (onLine and t0["pe"] == "auto" and t1["vis"] and t1["txt"] == t0["txt"] and not t2["vis"] and not t3["vis"] and t4["vis"] and t4["txt"] != t0["txt"] and t5a["vis"] and not t5["vis"])
+            check("hover tooltip: below/above the line, pointer can move onto it, Escape hides it, hides after leaving", okt,
+                  f"onLine={onLine} pe={t0['pe']} onTip={t1['vis']}/{t1['txt'] == t0['txt']} esc={t2['vis']} stays_hidden={not t3['vis']} next={t4['vis']} leave={t5a['vis']}->{t5['vis']}")
+            # one Escape, one thing: with details open and the tooltip shown, the first Escape hides only the tooltip
+            a = h2.evaluate(LN, 1); h2.wait_for_timeout(150); h2.mouse.click(a["x"], a["y"]); h2.wait_for_timeout(150); t6 = h2.evaluate(TP)
+            h2.keyboard.press("Escape"); h2.wait_for_timeout(80); t7 = h2.evaluate(TP); h2.keyboard.press("Escape"); h2.wait_for_timeout(80); t8 = h2.evaluate(TP)
+            h2.mouse.move(5, 5); h2.wait_for_timeout(400)
+            check("hover tooltip: first Escape hides the tooltip, the second closes the details", t6["vis"] and t6["det"] == "block" and not t7["vis"] and t7["det"] == "block" and t8["det"] == "none",
+                  f"tip={t6['vis']}/{t7['vis']} detail={t6['det']}/{t7['det']}/{t8['det']}")
+        except Exception as e: check("hover tooltip checks", False, str(e)[:160])
         h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
         fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
         h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
