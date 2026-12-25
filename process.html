@@ -1004,12 +1004,12 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
         el.title = `${t('pSessN', { n: i + 1 })} · ${num(s.words)} ${lang === 'zh' ? '词' : 'words'}`;
         tl.appendChild(el);
       });
-      const active = S.filter(s => s.words > 0).length, maxW = Math.max(...S.map(s => s.words));
+      const active = S.filter(s => s.words > 0).length, maxW = S.reduce((m, s) => Math.max(m, s.words), 0);
       tl.setAttribute('aria-label', t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }));
       $('tl-cap').textContent = t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }) + (active < S.length ? (lang === 'zh' ? '' : ' ') + t('tlCapEmpty') : '');
     }
     const pm = $('pmap'); pm.textContent = '';
-    const idx = sessIndex(doc), maxP = Math.max(1, ...doc.paragraphs.map(p => p.words));
+    const idx = sessIndex(doc), maxP = doc.paragraphs.reduce((m, p) => Math.max(m, p.words), 1);
     doc.paragraphs.forEach((p, i) => {
       if (!p.words) return;
       const b = document.createElement('button'); b.type = 'button';
@@ -1080,7 +1080,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     const S = doc.allSessions, tb = $('sess-tbody'), total = Math.max(1, S.reduce((a, s) => a + s.words, 0));
     const pc = new Map((doc.detail && doc.detail.sessParas) || []);
     const live = S.map((s, i) => ({ s, i })).filter(x => x.s.words > 0), dead = S.length - live.length;
-    const maxW = Math.max(1, ...live.map(x => x.s.words));
+    const maxW = live.reduce((m, x) => Math.max(m, x.s.words), 1);
     tb.innerHTML = live.map(({ s, i }) => `<tr><td class="mono"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COLORS[i % COLORS.length]};margin-right:6px"></span>${i + 1}</td><td class="mono">${num(s.words)}</td><td class="mono">${Math.round(100 * s.words / total)}%</td><td class="mono">${num(pc.get(s.id) || 0)}</td><td class="bar">${bar(s.words / maxW, COLORS[i % COLORS.length])}</td></tr>`).join('');
     $('p-sess').classList.toggle('hidden', !live.length);
     $('sess-cap').textContent = t('sCap', { a: num(live.length), s: num(S.length) }) + (dead ? ' ' + t('sMore', { n: num(dead), pl: dead === 1 ? '' : 's' }) : '');
@@ -1243,7 +1243,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       need(44); let x = MX; const bw = W - 2 * MX;
       S.forEach((s, i) => { if (!s.words) return; const w = bw * s.words / total; pdf.setFillColor(...rgb(COLORS[i % COLORS.length])); pdf.rect(x, y, Math.max(w, 0.6), 16, 'F'); x += w; });
       y += 28; setF('normal', 7.5, C.mute); pdf.text(clean(t('tlFirst')), MX, y - 2); pdf.text(clean(t('tlLast')), W - MX, y - 2, { align: 'right' }); y += 10;
-      const active = S.filter(s => s.words > 0).length, maxW = Math.max(...S.map(s => s.words));
+      const active = S.filter(s => s.words > 0).length, maxW = S.reduce((m, s) => Math.max(m, s.words), 0);
       para(t('tlCap', { a: num(active), s: num(S.length), p: Math.round(100 * maxW / total) }) + (active < S.length ? (lang === 'zh' ? '' : ' ') + t('tlCapEmpty') : ''));
     }
 

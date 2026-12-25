@@ -62,7 +62,7 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_highlights.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("highlight label unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP highlight label unit tests (node not installed)")
-try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.js (no throw, right shape, time budget)
+try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.js, + simweb.js pure helpers since 2026-12-25 (no throw, right shape, time budget)
     r = subprocess.run(["node", os.path.join(HERE, "test_fuzz.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=120)
     check("helper fuzz tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP helper fuzz tests (node not installed)")
@@ -450,6 +450,27 @@ with sync_playwright() as p:
         ok = "Synthetic Tester" not in kv_hidden and "Template[hidden" in kv_hidden and "Synthetic Tester" not in pt and "Template [hidden" in pt and "Synthetic Tester" in kv_shown and "Normal.dotm" in kv_plain
         check("writing process template path hidden with names (page + PDF)", ok, f"hidden={'Synthetic Tester' not in kv_hidden}, pdf={'Synthetic Tester' not in pt}, shown={'Synthetic Tester' in kv_shown}, plain={'Normal.dotm' in kv_plain}")
     except Exception as e: check("writing process template path hidden with names (page + PDF)", False, str(e)[:160])
+    # 2026-12-25: Math.max(...list) over sessions / paragraphs threw "Maximum call stack size exceeded" for a file with
+    # very many Word session ids or paragraphs (the timeline caption and the paragraph map were then missing). Synthetic
+    # file built at QA time: rich.docx + 200 000 extra session ids + 150 000 one-word paragraphs. Page and PDF must work.
+    try:
+        many = os.path.join(A.out, "many_sessions.docx")
+        with zipfile.ZipFile(os.path.join(HERE, "fx", "rich.docx")) as zi, zipfile.ZipFile(many, "w", zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                data = zi.read(it.filename)
+                if it.filename == "word/settings.xml": data = data.replace(b"</w:rsids>", "".join(f'<w:rsid w:val="{i + 0x100000:08X}"/>' for i in range(200000)).encode() + b"</w:rsids>")
+                if it.filename == "word/document.xml": data = data.replace(b"<w:sectPr/>", b'<w:p w:rsidR="00A1"><w:r w:rsidR="00A1"><w:t>x</w:t></w:r></w:p>' * 150000 + b"<w:sectPr/>")
+                zo.writestr(it, data)
+        pg = page(); perr = []; pg.on("pageerror", lambda e: perr.append(str(e)[:120])); pg.goto(B + "process.html"); pg.wait_for_timeout(300)
+        pg.set_input_files("#file-input", many); pg.wait_for_selector("#main-results:not(.hidden)", timeout=90000); pg.wait_for_timeout(500)
+        cap, nmap, nrows = pg.text_content("#tl-cap") or "", pg.locator("#pmap button").count(), pg.locator("#sess-tbody tr").count()
+        with pg.expect_download(timeout=90000) as d: pg.click("#btn-dl-pdf")
+        pp = os.path.join(A.out, "process_many_sessions.pdf"); d.value.save_as(pp)
+        from pypdf import PdfReader
+        pt = " ".join((x.extract_text() or "") for x in PdfReader(pp).pages)
+        ok = not perr and "200,005 sessions" in cap and nmap >= 150000 and nrows == 4 and "200,005" in pt
+        check("writing process: 200 000 session ids + 150 000 paragraphs (no stack overflow; page + PDF)", ok, f"errors={perr[:2]}, cap={cap[:50]!r}, map={nmap}, rows={nrows}, pdf={'200,005' in pt}")
+    except Exception as e: check("writing process: 200 000 session ids + 150 000 paragraphs (no stack overflow; page + PDF)", False, str(e)[:160])
 
     # 3b. reference check: retraction / concern notices from already-fetched records (mocked Crossref + OpenAlex), EN and ZH
     for lang in ["en", "zh"]:
