@@ -124,8 +124,9 @@ with sync_playwright() as p:
     kw = {"executable_path": A.chrome} if A.chrome else ({"executable_path": "/usr/bin/google-chrome"} if os.path.exists("/usr/bin/google-chrome") else {})
     b = p.chromium.launch(**kw)
     errs, ext = [], set()
-    def page(lang="en", w=1360):
+    def page(lang="en", w=1360, theme=None):
         pg = b.new_page(viewport={"width": w, "height": 900}, accept_downloads=True)
+        if theme: pg.add_init_script(f"try{{localStorage.setItem('aletheia.theme','{theme}')}}catch(e){{}}")
         pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
         pg.on("request", lambda r: ext.add(r.url.split("?")[0]) if not (r.url.startswith(B) or r.url.startswith("data:") or r.url.startswith("blob:")) else None)
         pg.route("**/*", mock); pg.add_init_script(f"try{{localStorage.setItem('aletheia.lang','{lang}')}}catch(e){{}}")
@@ -152,6 +153,41 @@ with sync_playwright() as p:
   }
   return { n, bad: out };
 }"""
+    # screen contrast (added 2026-12-26): the same WCAG test on screen, in the dark and the light theme. The background is the
+    # stack of background colours from <html> down to the element (alpha-blended; Chrome reports color-mix() as color(srgb …)),
+    # the text colour is blended with the element's opacity. Elements over a gradient or an unknown colour format are counted
+    # in "skip" and must stay at 0, so the check can't silently go blind. Disabled controls are exempt (WCAG 1.4.3).
+    SCREEN_JS = r"""() => {
+  const lum = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const parse = s => { const srgb = /^color\(srgb/.test(s); const m = (srgb ? s.slice(10) : s).match(/[\d.]+(e-?\d+)?/g) || [0, 0, 0, 0];
+    const k = srgb ? 255 : 1; if (!/^(rgb|color\(srgb)/.test(s)) return null; return [m[0] * k, m[1] * k, m[2] * k, m[3] === undefined ? 1 : +m[3]]; };
+  const bad = new Set();
+  const over = (top, bot) => [0, 1, 2].map(i => top[i] * top[3] + bot[i] * (1 - top[3]));
+  const out = [], skip = []; let n = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden') continue;
+    if (el.closest('.sr-only,svg,[aria-hidden="true"],textarea,input,select,option,:disabled')) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (![...el.childNodes].some(t => t.nodeType === 3 && t.textContent.trim())) continue;
+    const chain = []; let op = 1, grad = false;
+    for (let a = el; a; a = a.parentElement) { const s = getComputedStyle(a); chain.push(s.backgroundColor); op *= +s.opacity; if (s.backgroundImage !== 'none' && !/url\(/.test(s.backgroundImage)) grad = true; }
+    if (op === 0) continue;
+    if (grad) { skip.push((el.tagName + '.' + el.className).slice(0, 40)); continue; }
+    n++;
+    let bg = [255, 255, 255];
+    let unk = false; for (const c of chain.reverse()) { const p = parse(c); if (!p) { unk = true; bad.add(c); continue; } if (p[3] > 0) bg = over(p, bg); }
+    if (unk) { skip.push('fmt'); continue; }
+    const c = parse(cs.color); const fg = over([c[0], c[1], c[2], c[3] * op], bg);
+    const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    if (ratio < (big ? 3 : 4.5)) out.push({ t: (el.tagName + '.' + el.className).slice(0, 40), txt: el.textContent.trim().slice(0, 30), ratio: +ratio.toFixed(2), col: cs.color, bg: 'rgb(' + bg.map(Math.round) + ')' });
+  }
+  return { n, fmts: [...bad], bad: out, skip: skip.length, skipped: [...new Set(skip)].slice(0, 8) };
+}"""
+    def screen_low(pg):
+        pg.wait_for_timeout(450)   # colour transitions (.18–.38 s) after a theme or language switch
+        return pg.evaluate(SCREEN_JS)
     def print_low(pg):
         pg.emulate_media(media="print"); pg.wait_for_timeout(700)
         r = pg.evaluate(PRINT_JS); pg.emulate_media(media="screen"); pg.wait_for_timeout(100)
@@ -651,6 +687,39 @@ with sync_playwright() as p:
         check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", ok, f"en={ {k: v for k, v in e.items() if k != 'pdf'} }, zh={ {k: v for k, v in z.items() if k != 'pdf'} }, zh pdf={zp[:40]!r}")
     except Exception as e: check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", False, str(e)[:160])
 
+    # 3f. screen contrast in both themes (added 2026-12-26): muted text (--fg-3) was 3.3–3.8:1 in the light theme and 4.0:1 on
+    # dark cards; the evidence-tier colours were below 4.5:1 on light backgrounds. Every visible text element on the home page,
+    # Tools, the detector result (demo sample, EN and ZH), the Similarity mode result and the four tool pages with results (EN
+    # and ZH) must reach 4.5:1 (3:1 large) against the background it is actually drawn on, in the dark and the light theme.
+    try:
+        bad, tot, skp = [], 0, []
+        def scr(q, tag):
+            r = screen_low(q); seen = set()
+            for x in r["bad"]:
+                k = (x["t"], x["col"], x["bg"])
+                if k not in seen: seen.add(k); bad.append(f"{tag}: {x['t']} {x['txt'][:18]!r} {x['ratio']} ({x['col']} on {x['bg']})")
+            if r["skip"]: skp.append(f"{tag}: {r['skip']} {r['skipped'][:3]} {r['fmts'][:2]}")
+            return r["n"]
+        for th in ["dark", "light"]:
+            q = page("en", theme=th); q.goto(B + "index.html"); q.wait_for_timeout(800); tot += scr(q, f"{th} home")
+            q.goto(B + "index.html#tools"); q.wait_for_timeout(600); tot += scr(q, f"{th} tools")
+            q.goto(B + "index.html#detect"); q.wait_for_timeout(1000); q.select_option("#sample", "ai"); q.wait_for_timeout(300); q.click("#go")
+            q.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); q.wait_for_timeout(400)
+            tot += scr(q, f"{th} detector result en"); q.click("#langBtn"); tot += scr(q, f"{th} detector result zh"); q.close()
+            q = page("en", theme=th); q.goto(B + "index.html#detect"); q.wait_for_timeout(1000)
+            q.fill("#input", SIMDOC); q.click('.modes [data-mode="similarity"]'); q.wait_for_timeout(300)
+            q.click("#go"); q.wait_for_selector("#simPanel .simbig", timeout=120000); q.wait_for_timeout(500)
+            q.evaluate("() => { const d = document.querySelector('#simPanel #simPhrases'); if (d) d.open = true; }"); tot += scr(q, f"{th} similarity mode"); q.close()
+            for url, prep in [("readability.html", lambda q: (q.fill("#rd-text", ESSAY), q.click("#btn-run"), q.wait_for_selector("#results-panel:not(.hidden)"))),
+                              ("references.html", lambda q: (q.fill("#entries-box", REFS), q.click("#btn-check"), q.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000))),
+                              ("process.html", lambda q: (q.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")), q.wait_for_selector("#main-results:not(.hidden)", timeout=60000))),
+                              ("similarity.html", lambda q: None)]:
+                for lang in ["en", "zh"]:
+                    q = page(lang, theme=th); q.goto(B + url); q.wait_for_timeout(400); prep(q); q.wait_for_timeout(600)
+                    tot += scr(q, f"{th} {url} {lang}"); q.close()
+        check("screen contrast: text readable in the dark and light themes (detector, similarity mode, tools; EN/ZH)", not bad and not skp and tot > 600,
+              f"{tot} text elements" + ("; low: " + "; ".join(bad) if bad else "") + ("; skipped: " + "; ".join(skp) if skp else ""))
+    except Exception as e: check("screen contrast: text readable in the dark and light themes (detector, similarity mode, tools; EN/ZH)", False, str(e)[:160])
     # 3d. upload fuzz (added 2026-12-11): malformed .docx files from make_fuzz.py must give a readable EN/ZH message,
     # never a page error, a hang, raw library text or (for a damaged body) a silent empty report; valid odd files still load.
     try:
