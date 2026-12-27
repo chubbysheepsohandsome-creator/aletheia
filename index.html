@@ -1236,12 +1236,12 @@ table.evt td,table.sig td{vertical-align:top}
   <div class="content changelog">
   <h2>V1.9 (11 November – 27 December 2026)</h2>
   <div class="cl"><h3>V1.9.13 <span>27 Dec 2026 · Steadier sentence tooltip, CSV differences, easier-to-read colours, large files</span></h3><ul>
-    <li><b>Sentence tooltip you can read.</b> On the Detect page, the small box that appears when you hover over a highlighted sentence no longer follows the mouse. It sits just below the line (or above it near the bottom of the screen), you can move the mouse onto it to read it, and Escape hides it. If the sentence details are open, the first Escape hides the tooltip and the second closes the details. Nothing changes on touch screens.</li>
+    <li><b>Sentence tooltip you can read.</b> On the Detect page, the small box that appears when you hover over a highlighted sentence no longer follows the mouse. It sits just below the line (or above it near the bottom of the screen), you can move the mouse onto it to read it, and Escape hides it. If you opened the sentence details with the keyboard, the first Escape hides the tooltip and the second closes the details. On touch screens, a tap still goes to the sentence, not to the tooltip.</li>
     <li><b>Reference Check CSV.</b> The CSV file now has a “differences” column at the end, with the same differences the page shows (for example a different year or author). Like the rest of the CSV, it is in English. Cells that start like a spreadsheet formula (with =, +, - or @) are now saved with a leading apostrophe, so a spreadsheet program shows them as text and does not run them.</li>
     <li><b>Easier-to-read colours.</b> Grey secondary text (hints, counters, labels, footers) and the colours of the evidence levels now reach the WCAG contrast level for normal text (4.5:1) in both the dark and the light theme. Grey text is a little darker in the light theme and a little lighter in the dark theme.</li>
-    <li><b>Large files.</b> Writing Process no longer loses its timeline caption and paragraph map for very large Word files (with more than about 150 000 editing sessions or paragraphs). Similarity is faster on texts with many quotations. Results for normal files are the same as before. More automated robustness tests now cover the Similarity helpers.</li>
+    <li><b>Large files.</b> Writing Process no longer loses its timeline caption and paragraph map for very large Word files (with many tens of thousands of editing sessions or paragraphs). Similarity mode on the Detect page is faster on texts with many quotations. Results for normal files are the same as before. More automated robustness tests now cover the Similarity mode helpers.</li>
     <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
-    <li><b>Limits.</b> The “Passages driving the result” list and the paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
+    <li><b>Limits.</b> The paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
   </ul></div>
   <div class="cl"><h3>V1.9.12 <span>20 Dec 2026 · Keyboard access to sentence details, cleaner reference reading, printing</span></h3><ul>
     <li><b>Sentence details by keyboard.</b> On the Detect page, the details of a highlighted sentence can now be opened without a mouse: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below the document, and Escape to close them. Screen readers announce the details when they appear. A short hint above the document explains this.</li>
@@ -1454,12 +1454,12 @@ table.evt td,table.sig td{vertical-align:top}
   <div class="content changelog">
   <h2>V1.9（2026 年 11 月 11 日 – 12 月 27 日）</h2>
   <div class="cl"><h3>V1.9.13 <span>2026 年 12 月 27 日 · 更稳定的句子提示框、CSV 差异项、更易读的颜色、大文件</span></h3><ul>
-    <li><b>句子提示框可以读了。</b>在检测页上，鼠标悬停在高亮句子上时出现的小提示框不再跟着鼠标移动。它固定在这一行的下方（靠近屏幕底部时在上方），你可以把鼠标移到提示框上阅读，按 Esc 可以隐藏它。如果句子详情已经打开，第一次按 Esc 隐藏提示框，第二次才关闭详情。触屏上的操作没有变化。</li>
-    <li><b>参考文献核查的 CSV。</b>CSV 文件末尾新增一列“differences”（差异项），内容与页面上显示的差异相同（例如年份或作者不同）。和 CSV 的其他部分一样，这一列用英文。以 =、+、- 或 @ 开头、看起来像电子表格公式的单元格，现在会在前面加一个撇号保存，电子表格软件会把它当作文字显示，而不会当作公式执行。</li>
+    <li><b>句子提示框更容易阅读。</b>在检测页上，鼠标悬停在标注的句子上时出现的小提示框不再跟着鼠标移动。它固定在这一行的下方（靠近屏幕底部时在上方），你可以把鼠标移到提示框上阅读，按 Esc 可以隐藏它。如果你是用键盘打开的句子详情，第一次按 Esc 隐藏提示框，第二次才关闭详情。在触屏上，点按仍然作用于句子，而不是提示框。</li>
+    <li><b>参考文献核查的 CSV。</b>CSV 文件末尾新增一列“differences”（差异项），内容与页面上显示的差异相同（例如年份或作者不同）。和 CSV 的其他部分一样，这一列用英文。以 =、+、- 或 @ 开头、看起来像电子表格公式的单元格，现在会在前面加一个单引号（'）保存，电子表格软件会把它当作文字显示，而不会当作公式执行。</li>
     <li><b>颜色更易读。</b>灰色的次要文字（提示、计数、标签、页脚）和各证据等级的颜色，在深色和浅色主题下都达到了 WCAG 对普通文字的对比度要求（4.5:1）。浅色主题下灰色文字稍深一些，深色主题下稍浅一些。</li>
-    <li><b>大文件。</b>非常大的 Word 文件（编辑会话或段落超过约 15 万个）在写作过程页面上不会再丢失时间线说明和段落图。文本中引文很多时，相似度检查更快。普通文件的结果和以前完全相同。新增的自动健壮性测试也覆盖了相似度检查的辅助代码。</li>
+    <li><b>大文件。</b>非常大的 Word 文件（编辑会话或段落多达数万个）在写作过程页面上不会再丢失编辑会话时间线的说明文字和段落地图。文本中引文很多时，检测页的相似度模式更快。普通文件的结果和以前完全相同。新增的自动健壮性测试也覆盖了相似度模式的辅助代码。</li>
     <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
-    <li><b>局限。</b>“影响结果的关键句”列表和段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
+    <li><b>局限。</b>段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
   </ul></div>
   <div class="cl"><h3>V1.9.12 <span>2026 年 12 月 20 日 · 用键盘查看句子详情、更干净地读取参考文献、打印</span></h3><ul>
     <li><b>可以用键盘查看句子详情。</b>在检测页上，不用鼠标也能打开高亮句子的详情：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在文档下方显示详情，按 Esc 关闭。详情出现时，读屏软件会读出来。文档上方有一行简短的提示说明这些按键。</li>
@@ -2649,6 +2649,7 @@ function tipShow(el, r){
   tipCancel(); tipGone = null; tipEl = el;
   tip.innerHTML = sentenceExplain(r.sentences[+el.dataset.i]); tip.style.display = "block";
   tip.classList.toggle("hov", tipPtr !== "touch");
+  tip.style.left = "0px"; tip.style.top = "0px"; // measure the box at a neutral spot, not where the previous tooltip was
   const rs = [...el.getClientRects()], ln = rs.find(q => e.clientY >= q.top - 1 && e.clientY <= q.bottom + 1) || rs[0] || { top: e.clientY - 10, bottom: e.clientY + 10 };
   const w = tip.offsetWidth, h = tip.offsetHeight, below = ln.bottom + 2;
   tip.style.left = Math.max(8, Math.min(e.clientX - 16, window.innerWidth - w - 8)) + "px";
