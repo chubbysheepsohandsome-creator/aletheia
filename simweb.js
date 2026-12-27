@@ -1,4 +1,4 @@
-/* ALETHEIA Similarity (V1.9.12): checks one document against open web and publication sources and the user's own saved documents.
+/* ALETHEIA Similarity (V1.9.13): checks one document against open web and publication sources and the user's own saved documents.
  * Sources: Wikipedia (MediaWiki API, exact-phrase search + plain-text extracts), OpenAlex (full-text n-gram search + abstracts),
  * documents saved in this browser (IndexedDB), and documents the user adds for this check. Optional general web search endpoint
  * (window.ALETHEIA_WEB_SEARCH, off by default). Only short phrases (8 words each, at most 40) leave the browser, and only after consent.
@@ -51,14 +51,19 @@
     while ((m = re.exec(text))) out.push([m.index, m.index + m[0].length]);
     // single quotes (common in Australian and British writing); must open after a space or bracket and close before one, so apostrophes don't count
     const re2 = /(^|[\s(\[—–-])(‘[^‘\n]{3,600}?’|'[^'\n]{3,600}?')(?=[\s.,;:!?)\]—–]|$)/gm;
-    while ((m = re2.exec(text))) { const a = m.index + m[1].length; if (!out.some(([x, y]) => a >= x && a < y)) out.push([a, a + m[2].length]); }
+    // the double-quote spans are in order and do not overlap, so a binary search replaces a scan of every span (was quadratic);
+    // a single-quote match always starts after the previous one ends, so it never starts inside an earlier single-quote span
+    const dq = out.length, inDq = (a) => { let lo = 0, hi = dq - 1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (a < out[mid][0]) hi = mid - 1; else if (a >= out[mid][1]) lo = mid + 1; else return true; } return false; };
+    while ((m = re2.exec(text))) { const a = m.index + m[1].length; if (!inDq(a)) out.push([a, a + m[2].length]); }
     return out;
   }
   const CITE = /\((?:[A-Z][A-Za-z'’\-]+(?:\s+(?:et al\.|and|&)\s*[A-Z]?[A-Za-z'’\-]*)?,?\s+(?:\d{4}[a-z]?|n\.d\.)(?:[,;][^)]{0,40})?)\)|\[\d+(?:\s*[,–-]\s*\d+)*\]|\((?:\d{4}|n\.d\.)\)|\b[A-Z][A-Za-z'’\-]+(?: et al\.)? \((?:\d{4}|n\.d\.)\)/;
 
   function prepare(text) {
     const toks = tokenize(text), sents = sentences(text), bib = bibStart(text), quotes = quoteSpans(text);
-    const inQuote = (o) => quotes.some(([a, b]) => o >= a && o < b);
+    // merged, sorted quote spans; tokens come in text order, so one forward pass answers "inside a quote?" (was spans x tokens)
+    const qs = quotes.slice().sort((x, y) => x[0] - y[0]).reduce((acc, [a, b]) => { const l = acc[acc.length - 1]; if (l && a <= l[1]) l[1] = Math.max(l[1], b); else acc.push([a, b]); return acc; }, []);
+    let qi = 0; const inQuote = (o) => { while (qi < qs.length && o >= qs[qi][1]) qi++; return qi < qs.length && o >= qs[qi][0]; };
     // token -> sentence index
     let si = 0; for (const t of toks) { while (si < sents.length - 1 && t.s >= sents[si].e) si++; t.sent = si; t.bib = bib >= 0 && t.s >= bib; t.quote = inQuote(t.s); }
     const cited = sents.map((s) => CITE.test(s.text));
@@ -361,7 +366,7 @@
     // page 1: cover
     y = 150; setF("normal", 9, C.mute); doc.text("SIMILARITY REPORT", MX, y); y += 26;
     setF("bold", 24); doc.splitTextToSize(clean(title), W - 2 * MX).slice(0, 3).forEach((l) => { doc.text(l, MX, y); y += 28; });
-    y += 4; setF("normal", 10, C.mute); doc.text(clean(`ALETHEIA V${meta.version || "1.9.12"} · Similarity Check`), MX, y); y += 40;
+    y += 4; setF("normal", 10, C.mute); doc.text(clean(`ALETHEIA V${meta.version || "1.9.13"} · Similarity Check`), MX, y); y += 40;
     head("Document details");
     kv([["Scan ID", scanId], ["Checked", meta.date || new Date(R.at).toLocaleString()], ["File name", meta.file || "Pasted text"], ["Words", R.nT.toLocaleString("en-US")], ["Characters", R.P.text.length.toLocaleString("en-US")],
         ["Sources searched", [R.online ? "Wikipedia, OpenAlex full text" + (R.searches && R.searches.web ? ", web search (Serper, Google results)" : "") : "", R.usedLibrary ? "documents saved on this device" : ""].filter(Boolean).join(", ").replace(/^d/, "D") || "None"],

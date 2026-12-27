@@ -260,8 +260,9 @@ textarea#input::placeholder{color:var(--fg-3)}
 .tip .whyl{margin-top:6px;opacity:.95}.tip .whyl b{font-family:var(--sans);font-weight:600}
 .detail .whyl{margin-top:8px}
 .whybox{margin:-6px 0 18px;padding:14px 18px;background:var(--bg-3);border-radius:14px}.whybox>b{font-weight:500}
-.whyw{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px}.whyc{border:1px solid var(--line-2);border-radius:999px;padding:3px 10px;font-size:13px}.whyc small{margin-left:5px;opacity:.6}
+.whyw{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px}.whyc{border:1px solid var(--line-2);border-radius:999px;padding:3px 10px;font-size:13px}.whyc small{margin-left:5px;color:var(--fg-2)}
 .tip{position:fixed;z-index:50;max-width:340px;background:var(--fg);color:var(--bg);font-size:12.5px;line-height:1.5;padding:12px 14px;pointer-events:none;display:none}
+.tip.hov{pointer-events:auto}
 .tip b{font-family:var(--mono);font-weight:500}.tip ul{margin:6px 0 0;padding-left:16px}
 .detail{margin-top:16px;padding:14px 16px;border:1px solid var(--line);font-size:13.5px;display:none;background:var(--bg)}
 .pbars{display:flex;flex-direction:column;gap:8px}
@@ -298,7 +299,7 @@ table.data tr.ood td:first-child{font-style:italic;color:var(--fg-2)}
 .modes button:last-child{border-right:0}
 .modes button small{display:block;font:11px var(--mono);color:var(--fg-3);margin-top:2px;font-weight:400}
 .modes button.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}
-.modes .gold{color:var(--beam)}
+.modes .gold{color:var(--beam)}[data-theme="light"] .modes .gold{color:#097369}
 #modeNote{margin:10px 0 6px;max-width:820px;line-height:1.5}
 .stuopt{display:flex;gap:8px;align-items:flex-start;max-width:820px;line-height:1.5;margin:0 0 6px;cursor:pointer}.stuopt input{margin-top:3px}
 .progress{padding:12px 18px 14px;border-top:1px solid var(--line)}
@@ -374,13 +375,13 @@ footer .tag-line{font:500 26px var(--serif);color:var(--fg);margin:16px 0 8px}
 
 /* ===== V1.8 design layer: calmer palette, softer geometry, fewer lines ===== */
 [data-theme="dark"]{
-  --bg:#0D1015;--bg-2:#141921;--bg-3:#1C232D;--fg:#ECEFF4;--fg-2:#A9B2BF;--fg-3:#768192;
+  --bg:#0D1015;--bg-2:#141921;--bg-3:#1C232D;--fg:#ECEFF4;--fg-2:#A9B2BF;--fg-3:#8C97A6;
   --line:rgba(236,239,244,.08);--line-2:rgba(236,239,244,.15);--accent:#93B4FF;--beam:#5CC8B8;--track:#232B36;--btn-fg:#0D1015;
   --hl-strong:rgba(240,110,100,.30);--hl-moderate:rgba(240,186,90,.28);--hl-human:rgba(92,200,150,.20);
   --card:#121720;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.25);
 }
 [data-theme="light"]{
-  --bg:#F7F8FA;--bg-2:#FFFFFF;--bg-3:#EEF1F5;--fg:#141A22;--fg-2:#46505E;--fg-3:#7A8493;
+  --bg:#F7F8FA;--bg-2:#FFFFFF;--bg-3:#EEF1F5;--fg:#141A22;--fg-2:#46505E;--fg-3:#5F6979;
   --line:rgba(20,26,34,.08);--line-2:rgba(20,26,34,.15);--accent:#2F5BD3;--beam:#0E8C80;--track:#E6EAF0;--btn-fg:#FFFFFF;
   --hl-strong:rgba(226,82,72,.20);--hl-moderate:rgba(232,166,48,.24);--hl-human:rgba(30,160,110,.16);
   --card:#FFFFFF;--shadow:0 1px 2px rgba(20,26,34,.04),0 8px 24px rgba(20,26,34,.06);
@@ -457,7 +458,7 @@ footer{border-top:1px solid var(--line)}
 .merr{color:#E5534B;font-size:12.5px;min-height:18px;margin:2px 0 8px}
 .mnote{font-size:12px;color:var(--fg-3);margin:12px 0 0;line-height:1.5}
 .zhnote{margin:24px 0 0;padding:10px 14px;border-radius:10px;background:var(--bg-3);color:var(--fg-2);font-size:13px}
-.zh-i{display:none}html[lang="zh-CN"] .zh-i{display:inline}html[lang="zh-CN"] .en-i{display:none}.evtier{margin:8px 0 6px;font-size:15px}.ev-A{color:#c4614f}.ev-B{color:#c9a14a}.ev-C{color:var(--fg-2)}table.evt{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}table.evt td{padding:6px 8px;border-top:1px solid var(--line-2);vertical-align:top}
+.zh-i{display:none}html[lang="zh-CN"] .zh-i{display:inline}html[lang="zh-CN"] .en-i{display:none}.evtier{margin:8px 0 6px;font-size:15px}.ev-A{color:#DB7D6A}.ev-B{color:#c9a14a}[data-theme="light"] .ev-A{color:#A8402F}[data-theme="light"] .ev-B{color:#805A00}.ev-C{color:var(--fg-2)}table.evt{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}table.evt td{padding:6px 8px;border-top:1px solid var(--line-2);vertical-align:top}
 .zh-v{display:none}html[lang="zh-CN"] .zh-v{display:block}html[lang="zh-CN"] .en-v{display:none}
 .mrow{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
 
@@ -547,7 +548,7 @@ table.evt td,table.sig td{vertical-align:top}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.12</small></a>
+    <a class="brand" href="#home" aria-label="ALETHEIA home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.0 4.5 L10.152 30.5 L22.0 30.5 Z" fill="currentColor"/><path d="M9.423 32.1 L4 44 L22.0 44 L22.0 32.1 Z" fill="currentColor"/><path d="M26.000 4.5 L37.848 30.5 L26.000 30.5 Z" fill="currentColor"/><path d="M38.577 32.1 L44.000 44 L26.000 44 L26.000 32.1 Z" fill="currentColor"/><rect x="23.1" y="11" width="1.8" height="33" style="fill:var(--beam)"/></svg><span>ALETHEIA</span><small class="vbadge">V1.9.13</small></a>
     <nav class="links">
       <a href="#detect" data-p="detect">Detect</a><a href="#tools" data-p="tools">Tools</a><a href="#technology" data-p="technology">Technology</a><a href="#research" data-p="research">Research</a><a href="#changelog" data-p="changelog">Changelog</a><a href="#history" data-p="history">History</a>
     </nav>
@@ -716,7 +717,7 @@ table.evt td,table.sig td{vertical-align:top}
 <!-- ================= DETECT ================= -->
 <main class="page" id="p-detect">
   <div class="wrap">
-    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.12 free beta</p><h1>Analyze a document.</h1>
+    <div class="page-head"><p class="eyebrow">ALETHEIA Detect · V1.9.13 free beta</p><h1>Analyze a document.</h1>
       <p>Paste text or upload a file. Analysis runs entirely in your browser, so your document never leaves your device (Similarity mode can send short phrases to web search, Wikipedia and OpenAlex if you allow it). English prose only; at least 80 words (150 for an AI percentage), 300+ recommended.</p></div>
     <div class="modelbar" id="modelBar"><span class="mb-l">Model</span>
       <div class="mb-seg" role="radiogroup" aria-label="Model version">
@@ -1233,7 +1234,15 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="en-v">
   <div class="page-head"><p class="eyebrow">Changelog</p><h1>Every update since V1.0.</h1><p>Newest first. Each entry says what changed, why, and what it means for your results. Numbers come from test texts the model never saw, unless stated; small samples are marked.</p></div>
   <div class="content changelog">
-  <h2>V1.9 (11 November – 20 December 2026)</h2>
+  <h2>V1.9 (11 November – 27 December 2026)</h2>
+  <div class="cl"><h3>V1.9.13 <span>27 Dec 2026 · Steadier sentence tooltip, CSV differences, easier-to-read colours, large files</span></h3><ul>
+    <li><b>Sentence tooltip you can read.</b> On the Detect page, the small box that appears when you hover over a highlighted sentence no longer follows the mouse. It sits just below the line (or above it near the bottom of the screen), you can move the mouse onto it to read it, and Escape hides it. If you opened the sentence details with the keyboard, the first Escape hides the tooltip and the second closes the details. On touch screens, a tap still goes to the sentence, not to the tooltip.</li>
+    <li><b>Reference Check CSV.</b> The CSV file now has a “differences” column at the end, with the same differences the page shows (for example a different year or author). Like the rest of the CSV, it is in English. Cells that start like a spreadsheet formula (with =, +, - or @) are now saved with a leading apostrophe, so a spreadsheet program shows them as text and does not run them.</li>
+    <li><b>Easier-to-read colours.</b> Grey secondary text (hints, counters, labels, footers) and the colours of the evidence levels now reach the WCAG contrast level for normal text (4.5:1) in both the dark and the light theme. Grey text is a little darker in the light theme and a little lighter in the dark theme.</li>
+    <li><b>Large files.</b> Writing Process no longer loses its timeline caption and paragraph map for very large Word files (with many tens of thousands of editing sessions or paragraphs). Similarity mode on the Detect page is faster on texts with many quotations. Results for normal files are the same as before. More automated robustness tests now cover the Similarity mode helpers.</li>
+    <li><b>Detector unchanged.</b> The AI detector models and thresholds are the same as V1.9.7.</li>
+    <li><b>Limits.</b> The paragraph bars still need a mouse or touch. The PDF report and the annotated Word file still tell AI-like segments and screening leads apart by colour only. On the Detect page, a partly damaged .docx still loads the part that could be read, without a warning.</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.12 <span>20 Dec 2026 · Keyboard access to sentence details, cleaner reference reading, printing</span></h3><ul>
     <li><b>Sentence details by keyboard.</b> On the Detect page, the details of a highlighted sentence can now be opened without a mouse: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below the document, and Escape to close them. Screen readers announce the details when they appear. A short hint above the document explains this.</li>
     <li><b>Reference Check reads references more cleanly.</b> Titles no longer keep leftovers such as “(available at” or “Retrieved from”, or a bracketed description like “[Report]”. Because of this, the result for a few references may change, usually from “Close match” to “Record found”. The matching rules are the same. When a DOI points to a record with a different title, the result now also lists year and author differences, and the HTML report repeats these differences.</li>
@@ -1443,7 +1452,15 @@ table.evt td,table.sig td{vertical-align:top}
 <div class="zh-v" lang="zh-CN">
   <div class="page-head"><p class="eyebrow">更新日志</p><h1>V1.0 以来的每一次更新。</h1><p>最新的在最上面。每一条都写明改了什么、为什么改，以及对你的结果意味着什么。除非另有说明，数字都来自模型从未见过的测试文本；样本很小的会标出来。</p></div>
   <div class="content changelog">
-  <h2>V1.9（2026 年 11 月 11 日 – 12 月 20 日）</h2>
+  <h2>V1.9（2026 年 11 月 11 日 – 12 月 27 日）</h2>
+  <div class="cl"><h3>V1.9.13 <span>2026 年 12 月 27 日 · 更稳定的句子提示框、CSV 差异项、更易读的颜色、大文件</span></h3><ul>
+    <li><b>句子提示框更容易阅读。</b>在检测页上，鼠标悬停在标注的句子上时出现的小提示框不再跟着鼠标移动。它固定在这一行的下方（靠近屏幕底部时在上方），你可以把鼠标移到提示框上阅读，按 Esc 可以隐藏它。如果你是用键盘打开的句子详情，第一次按 Esc 隐藏提示框，第二次才关闭详情。在触屏上，点按仍然作用于句子，而不是提示框。</li>
+    <li><b>参考文献核查的 CSV。</b>CSV 文件末尾新增一列“differences”（差异项），内容与页面上显示的差异相同（例如年份或作者不同）。和 CSV 的其他部分一样，这一列用英文。以 =、+、- 或 @ 开头、看起来像电子表格公式的单元格，现在会在前面加一个单引号（'）保存，电子表格软件会把它当作文字显示，而不会当作公式执行。</li>
+    <li><b>颜色更易读。</b>灰色的次要文字（提示、计数、标签、页脚）和各证据等级的颜色，在深色和浅色主题下都达到了 WCAG 对普通文字的对比度要求（4.5:1）。浅色主题下灰色文字稍深一些，深色主题下稍浅一些。</li>
+    <li><b>大文件。</b>非常大的 Word 文件（编辑会话或段落达到数万个）在写作过程页面上不会再丢失编辑会话时间线的说明文字和段落地图。文本中引文很多时，检测页的相似度模式更快。普通文件的结果和以前完全相同。新增的自动健壮性测试也覆盖了相似度模式的辅助代码。</li>
+    <li><b>检测器没有变化。</b>AI 检测模型和阈值与 V1.9.7 相同。</li>
+    <li><b>局限。</b>段落条仍然需要用鼠标或触屏操作。PDF 报告和带标注的 Word 文件里，AI 式片段和筛查线索仍然只靠颜色区分。在检测页上，部分损坏的 .docx 仍会载入能读出的部分，而且没有提示。</li>
+  </ul></div>
   <div class="cl"><h3>V1.9.12 <span>2026 年 12 月 20 日 · 用键盘查看句子详情、更干净地读取参考文献、打印</span></h3><ul>
     <li><b>可以用键盘查看句子详情。</b>在检测页上，不用鼠标也能打开高亮句子的详情：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在文档下方显示详情，按 Esc 关闭。详情出现时，读屏软件会读出来。文档上方有一行简短的提示说明这些按键。</li>
     <li><b>参考文献核查读取得更干净。</b>标题里不再残留“(available at”“Retrieved from”这类片段，也不再带“[Report]”这类方括号说明。因此，少数参考文献的结果可能会改变，通常是从“高度相似”变为“找到匹配记录”。匹配规则没有变化。如果 DOI 指向标题不同的记录，结果现在还会列出年份和作者的差异，HTML 报告里也会写出这些差异。</li>
@@ -1674,7 +1691,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>An ALETHEIA result is not evidence of misconduct and must not be the sole basis for any academic or employment decision.</p>
     <h2>Terms of use (free beta)</h2>
     <ul>
-      <li>ALETHEIA V1.9.12 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
+      <li>ALETHEIA V1.9.13 is a free research beta, provided as is, without warranty of any kind. Results can be wrong in both directions.</li>
       <li>Use it to start a conversation, not to end one: look at drafts, notes and version history, and talk to the writer.</li>
       <li>Only analyse text you are allowed to share with yourself: your own writing, or writing you have a legitimate reason to review.</li>
       <li>The detection models were trained on research datasets whose upstream rights are still under review; a paid version will be retrained on cleared data.</li>
@@ -1707,7 +1724,7 @@ table.evt td,table.sig td{vertical-align:top}
     <p>ALETHEIA 的结果不是不当行为的证据，不能作为任何学术或雇佣决定的唯一依据。</p>
     <h2>使用条款（免费测试版）</h2>
     <ul>
-      <li>ALETHEIA V1.9.12 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
+      <li>ALETHEIA V1.9.13 是免费的研究测试版，按现状提供，不作任何担保。结果在两个方向上都可能出错。</li>
       <li>用它来开启一次对话，而不是结束对话：看看草稿、笔记和版本历史，并和作者谈谈。</li>
       <li>只分析你有权查看的文本：你自己写的，或你有正当理由审阅的文本。</li>
       <li>检测模型用研究数据集训练，这些数据集的上游版权仍在审查中；付费版将用已获许可的数据重新训练。</li>
@@ -1777,8 +1794,8 @@ table.evt td,table.sig td{vertical-align:top}
 </div></footer>
 <div class="tip" id="tip"></div>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<script src="model.js?v=1.9.12"></script>
-<script src="engine.js?v=1.9.12"></script>
+<script src="model.js?v=1.9.13"></script>
+<script src="engine.js?v=1.9.13"></script>
 <script>
 (function(){
 "use strict";
@@ -1876,7 +1893,7 @@ function arrowNav(sel, item, activate){ const g = document.querySelector(sel); i
 arrowNav(".tabs[role=tablist]", "[data-tab]", true);
 arrowNav(".modes[role=radiogroup]", "[data-mode]", true); arrowNav("#modelBar .mb-seg", "[data-model]", true);
 let currentFile = null, currentMeta = {};
-const BUILD = "1.9.12"; // appended to script URLs so browsers fetch new models after an update
+const BUILD = "1.9.13"; // appended to script URLs so browsers fetch new models after an update
 { const va = document.getElementById("verApp"); if (va) va.textContent = "ALETHEIA V" + BUILD; }
 function setFile(name){ currentFile = name; if (!name) currentMeta = {}; $("#filechip").style.display = name ? "flex" : "none"; $("#filename").textContent = name ? "📄 " + name + " · text extracted, review or edit below" : ""; }
 $("#clearFile").addEventListener("click", () => { setFile(null); input.value=""; updateCount(); });
@@ -2621,14 +2638,46 @@ function sentenceExplain(s){
   return h;
 }
 const tip = $("#tip");
+let tipEl = null, tipGone = null, tipT = 0, tipKey = null, tipEv = null, tipPtr = "mouse";
+function tipCancel(){ clearTimeout(tipT); tipT = 0; tipKey = null; }
+function tipHide(){ tipCancel(); tip.style.display = "none"; tipEl = null; }
+// Wait before switching or hiding, so the pointer can cross a line of text on its way to the tooltip.
+// A pending switch to the same target is not restarted by further pointer moves.
+function tipLater(key, fn){ if (tipT && tipKey === key) return; tipCancel(); tipKey = key; tipT = setTimeout(() => { tipT = 0; tipKey = null; if (fn) fn(); else tipHide(); }, 300); }
+function tipShow(el, r){
+  const e = tipEv || { clientX: 0, clientY: 0 };
+  tipCancel(); tipGone = null; tipEl = el;
+  tip.innerHTML = sentenceExplain(r.sentences[+el.dataset.i]); tip.style.display = "block";
+  tip.classList.toggle("hov", tipPtr !== "touch");
+  tip.style.left = "0px"; tip.style.top = "0px"; // measure the box at a neutral spot, not where the previous tooltip was
+  const rs = [...el.getClientRects()], ln = rs.find(q => e.clientY >= q.top - 1 && e.clientY <= q.bottom + 1) || rs[0] || { top: e.clientY - 10, bottom: e.clientY + 10 };
+  const w = tip.offsetWidth, h = tip.offsetHeight, below = ln.bottom + 2;
+  tip.style.left = Math.max(8, Math.min(e.clientX - 16, window.innerWidth - w - 8)) + "px";
+  tip.style.top = Math.max(8, below + h > window.innerHeight - 8 ? ln.top - h - 2 : below) + "px";
+}
+tip.addEventListener("mouseenter", tipCancel);
+tip.addEventListener("mouseleave", e => { if (!(e.relatedTarget && e.relatedTarget.closest && tipEl && e.relatedTarget.closest(".s") === tipEl)) tipLater("hide"); });
+["pointerdown", "pointermove"].forEach(t => window.addEventListener(t, e => { tipPtr = e.pointerType || "mouse"; }, { capture: true, passive: true }));
+// Escape hides the tooltip first (one Escape, one thing); it stays hidden until the pointer moves to another sentence.
+window.addEventListener("keydown", e => {
+  if ((e.key === "Escape" || e.key === "Esc") && tip.style.display === "block") { tipGone = tipEl; tipHide(); e.preventDefault(); e.stopPropagation(); }
+}, true);
+window.addEventListener("scroll", () => { if (tip.style.display === "block") { tipGone = null; tipHide(); } }, { capture: true, passive: true });
 function bindSentences(r){
+  // 2026-12-24 (WCAG 1.4.13, display only): the hover tooltip sits just below (or above) the hovered line and no longer
+  // follows the pointer, so a mouse user can move onto it and read it (hoverable); leaving a sentence waits a moment before
+  // switching or hiding; Escape hides it without moving the pointer (dismissible); it stays until then (persistent).
+  // Touch keeps the old behaviour (tooltip ignores taps).
+  tipHide(); tipGone = null;
   $("#doc").onmousemove = (e) => {
-    const el = e.target.closest(".s"); if (!el) { tip.style.display = "none"; return; }
-    const s = r.sentences[+el.dataset.i]; tip.innerHTML = sentenceExplain(s); tip.style.display = "block";
-    const x = Math.min(e.clientX + 14, window.innerWidth - 345), y = e.clientY + 18;
-    tip.style.left = x + "px"; tip.style.top = (y + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 12 : y) + "px";
+    tipEv = e;
+    const el = e.target.closest(".s");
+    if (!el) { if (tipEl) tipLater("hide"); return; }
+    if (el === tipEl) { tipCancel(); return; }
+    if (el === tipGone) return;
+    if (tipEl) tipLater(el, () => tipShow(el, r)); else tipShow(el, r);
   };
-  $("#doc").onmouseleave = () => tip.style.display = "none";
+  $("#doc").onmouseleave = (e) => { if (tipEl && !(e.relatedTarget && tip.contains(e.relatedTarget))) tipLater("hide"); else if (!tipEl) tipCancel(); tipGone = null; };
   const openDetail = (el) => {
     $$("#doc .s.sel").forEach(x => x.classList.remove("sel")); el.classList.add("sel");
     const d = $("#detail"); d.style.display = "block"; d.innerHTML = `<div style="font-family:var(--serif);margin-bottom:6px">“${esc(r.sentences[+el.dataset.i].text)}”</div>` + sentenceExplain(r.sentences[+el.dataset.i]);

@@ -62,10 +62,14 @@ try:
     r = subprocess.run(["node", os.path.join(HERE, "test_highlights.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("highlight label unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-200:])
 except FileNotFoundError: print("SKIP highlight label unit tests (node not installed)")
-try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.js (no throw, right shape, time budget)
+try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.js, + simweb.js pure helpers since 2026-12-25 (no throw, right shape, time budget)
     r = subprocess.run(["node", os.path.join(HERE, "test_fuzz.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=120)
     check("helper fuzz tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP helper fuzz tests (node not installed)")
+try:  # added 2026-12-23: Reference Check CSV cells (formula-injection guard) and the English "differences" column
+    r = subprocess.run(["node", os.path.join(HERE, "test_refcsv.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
+    check("reference CSV unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+except FileNotFoundError: print("SKIP reference CSV unit tests (node not installed)")
 
 # synthetic Crossref / OpenAlex records for the Reference Check (10.5555 is Crossref's test prefix)
 def cr_work(doi, title, fam, year, upd=()):
@@ -120,8 +124,9 @@ with sync_playwright() as p:
     kw = {"executable_path": A.chrome} if A.chrome else ({"executable_path": "/usr/bin/google-chrome"} if os.path.exists("/usr/bin/google-chrome") else {})
     b = p.chromium.launch(**kw)
     errs, ext = [], set()
-    def page(lang="en", w=1360):
+    def page(lang="en", w=1360, theme=None):
         pg = b.new_page(viewport={"width": w, "height": 900}, accept_downloads=True)
+        if theme: pg.add_init_script(f"try{{localStorage.setItem('aletheia.theme','{theme}')}}catch(e){{}}")
         pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
         pg.on("request", lambda r: ext.add(r.url.split("?")[0]) if not (r.url.startswith(B) or r.url.startswith("data:") or r.url.startswith("blob:")) else None)
         pg.route("**/*", mock); pg.add_init_script(f"try{{localStorage.setItem('aletheia.lang','{lang}')}}catch(e){{}}")
@@ -148,6 +153,41 @@ with sync_playwright() as p:
   }
   return { n, bad: out };
 }"""
+    # screen contrast (added 2026-12-26): the same WCAG test on screen, in the dark and the light theme. The background is the
+    # stack of background colours from <html> down to the element (alpha-blended; Chrome reports color-mix() as color(srgb …)),
+    # the text colour is blended with the element's opacity. Elements over a gradient or an unknown colour format are counted
+    # in "skip" and must stay at 0, so the check can't silently go blind. Disabled controls are exempt (WCAG 1.4.3).
+    SCREEN_JS = r"""() => {
+  const lum = c => { const v = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const parse = s => { const srgb = /^color\(srgb/.test(s); const m = (srgb ? s.slice(10) : s).match(/[\d.]+(e-?\d+)?/g) || [0, 0, 0, 0];
+    const k = srgb ? 255 : 1; if (!/^(rgb|color\(srgb)/.test(s)) return null; return [m[0] * k, m[1] * k, m[2] * k, m[3] === undefined ? 1 : +m[3]]; };
+  const bad = new Set();
+  const over = (top, bot) => [0, 1, 2].map(i => top[i] * top[3] + bot[i] * (1 - top[3]));
+  const out = [], skip = []; let n = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden') continue;
+    if (el.closest('.sr-only,svg,[aria-hidden="true"],textarea,input,select,option,:disabled')) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (![...el.childNodes].some(t => t.nodeType === 3 && t.textContent.trim())) continue;
+    const chain = []; let op = 1, grad = false;
+    for (let a = el; a; a = a.parentElement) { const s = getComputedStyle(a); chain.push(s.backgroundColor); op *= +s.opacity; if (s.backgroundImage !== 'none' && !/url\(/.test(s.backgroundImage)) grad = true; }
+    if (op === 0) continue;
+    if (grad) { skip.push((el.tagName + '.' + el.className).slice(0, 40)); continue; }
+    n++;
+    let bg = [255, 255, 255];
+    let unk = false; for (const c of chain.reverse()) { const p = parse(c); if (!p) { unk = true; bad.add(c); continue; } if (p[3] > 0) bg = over(p, bg); }
+    if (unk) { skip.push('fmt'); continue; }
+    const c = parse(cs.color); const fg = over([c[0], c[1], c[2], c[3] * op], bg);
+    const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    if (ratio < (big ? 3 : 4.5)) out.push({ t: (el.tagName + '.' + el.className).slice(0, 40), txt: el.textContent.trim().slice(0, 30), ratio: +ratio.toFixed(2), col: cs.color, bg: 'rgb(' + bg.map(Math.round) + ')' });
+  }
+  return { n, fmts: [...bad], bad: out, skip: skip.length, skipped: [...new Set(skip)].slice(0, 8) };
+}"""
+    def screen_low(pg):
+        pg.wait_for_timeout(450)   # colour transitions (.18–.38 s) after a theme or language switch
+        return pg.evaluate(SCREEN_JS)
     def print_low(pg):
         pg.emulate_media(media="print"); pg.wait_for_timeout(700)
         r = pg.evaluate(PRINT_JS); pg.emulate_media(media="screen"); pg.wait_for_timeout(100)
@@ -254,6 +294,30 @@ with sync_playwright() as p:
             ke = h2.evaluate("() => [document.getElementById('docKbHint').innerText.trim(), document.getElementById('detail').getAttribute('aria-label')]")
             check("keyboard: hint and details label in EN and ZH", kz[0].startswith("键盘：") and "Keyboard" not in kz[0] and kz[1] == "句子详情" and kz[2] != "none" and ke[0].startswith("Keyboard:") and ke[1] == "Sentence details", f"zh={kz} en={ke[0][:30]!r}/{ke[1]!r}")
         except Exception as e: check("keyboard sentence-detail checks", False, str(e)[:160])
+        # 1e. hover tooltip (2026-12-24, WCAG 1.4.13): hoverable (pointer can move onto it), dismissible (Escape, pointer not moved), persistent
+        try:
+            TP = """() => { const t = document.getElementById('tip'), cs = getComputedStyle(t), r = t.getBoundingClientRect(), d = document.getElementById('detail');
+                return { vis: cs.display !== 'none', pe: cs.pointerEvents, txt: t.textContent.slice(0, 80), top: r.top, bottom: r.bottom, left: r.left, right: r.right, det: getComputedStyle(d).display }; }"""
+            LN = """(n) => { const el = [...document.querySelectorAll('#doc .s.strong, #doc .s.moderate')][n]; el.scrollIntoView({block: 'center'}); const q = el.getClientRects()[0]; return { x: q.left + Math.min(20, q.width / 2), y: (q.top + q.bottom) / 2, top: q.top, bottom: q.bottom }; }"""
+            h2.mouse.move(5, 5); h2.wait_for_timeout(400)
+            a = h2.evaluate(LN, 0); h2.wait_for_timeout(150); h2.mouse.move(a["x"], a["y"]); h2.wait_for_timeout(120); t0 = h2.evaluate(TP)
+            onLine = t0["vis"] and (t0["top"] >= a["bottom"] - 1 or t0["bottom"] <= a["top"] + 1)
+            cx, cy = (t0["left"] + t0["right"]) / 2, (t0["top"] + t0["bottom"]) / 2
+            h2.mouse.move(cx, cy, steps=12); h2.wait_for_timeout(500); t1 = h2.evaluate(TP)
+            h2.mouse.move(a["x"], a["y"], steps=6); h2.wait_for_timeout(120); h2.keyboard.press("Escape"); h2.wait_for_timeout(80); t2 = h2.evaluate(TP)
+            h2.mouse.move(a["x"] + 2, a["y"]); h2.wait_for_timeout(400); t3 = h2.evaluate(TP)
+            b2 = h2.evaluate(LN, 3); h2.wait_for_timeout(150); h2.mouse.move(b2["x"], b2["y"], steps=4); h2.wait_for_timeout(450); t4 = h2.evaluate(TP)
+            h2.mouse.move(5, 5, steps=4); h2.wait_for_timeout(100); t5a = h2.evaluate(TP); h2.wait_for_timeout(400); t5 = h2.evaluate(TP)
+            okt = (onLine and t0["pe"] == "auto" and t1["vis"] and t1["txt"] == t0["txt"] and not t2["vis"] and not t3["vis"] and t4["vis"] and t4["txt"] != t0["txt"] and t5a["vis"] and not t5["vis"])
+            check("hover tooltip: below/above the line, pointer can move onto it, Escape hides it, hides after leaving", okt,
+                  f"onLine={onLine} pe={t0['pe']} onTip={t1['vis']}/{t1['txt'] == t0['txt']} esc={t2['vis']} stays_hidden={not t3['vis']} next={t4['vis']} leave={t5a['vis']}->{t5['vis']}")
+            # one Escape, one thing: with details open and the tooltip shown, the first Escape hides only the tooltip
+            a = h2.evaluate(LN, 1); h2.wait_for_timeout(150); h2.mouse.click(a["x"], a["y"]); h2.wait_for_timeout(150); t6 = h2.evaluate(TP)
+            h2.keyboard.press("Escape"); h2.wait_for_timeout(80); t7 = h2.evaluate(TP); h2.keyboard.press("Escape"); h2.wait_for_timeout(80); t8 = h2.evaluate(TP)
+            h2.mouse.move(5, 5); h2.wait_for_timeout(400)
+            check("hover tooltip: first Escape hides the tooltip, the second closes the details", t6["vis"] and t6["det"] == "block" and not t7["vis"] and t7["det"] == "block" and t8["det"] == "none",
+                  f"tip={t6['vis']}/{t7['vis']} detail={t6['det']}/{t7['det']}/{t8['det']}")
+        except Exception as e: check("hover tooltip checks", False, str(e)[:160])
         h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
         fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
         h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
@@ -422,6 +486,27 @@ with sync_playwright() as p:
         ok = "Synthetic Tester" not in kv_hidden and "Template[hidden" in kv_hidden and "Synthetic Tester" not in pt and "Template [hidden" in pt and "Synthetic Tester" in kv_shown and "Normal.dotm" in kv_plain
         check("writing process template path hidden with names (page + PDF)", ok, f"hidden={'Synthetic Tester' not in kv_hidden}, pdf={'Synthetic Tester' not in pt}, shown={'Synthetic Tester' in kv_shown}, plain={'Normal.dotm' in kv_plain}")
     except Exception as e: check("writing process template path hidden with names (page + PDF)", False, str(e)[:160])
+    # 2026-12-25: Math.max(...list) over sessions / paragraphs threw "Maximum call stack size exceeded" for a file with
+    # very many Word session ids or paragraphs (the timeline caption and the paragraph map were then missing). Synthetic
+    # file built at QA time: rich.docx + 200 000 extra session ids + 150 000 one-word paragraphs. Page and PDF must work.
+    try:
+        many = os.path.join(A.out, "many_sessions.docx")
+        with zipfile.ZipFile(os.path.join(HERE, "fx", "rich.docx")) as zi, zipfile.ZipFile(many, "w", zipfile.ZIP_DEFLATED) as zo:
+            for it in zi.infolist():
+                data = zi.read(it.filename)
+                if it.filename == "word/settings.xml": data = data.replace(b"</w:rsids>", "".join(f'<w:rsid w:val="{i + 0x100000:08X}"/>' for i in range(200000)).encode() + b"</w:rsids>")
+                if it.filename == "word/document.xml": data = data.replace(b"<w:sectPr/>", b'<w:p w:rsidR="00A1"><w:r w:rsidR="00A1"><w:t>x</w:t></w:r></w:p>' * 150000 + b"<w:sectPr/>")
+                zo.writestr(it, data)
+        pg = page(); perr = []; pg.on("pageerror", lambda e: perr.append(str(e)[:120])); pg.goto(B + "process.html"); pg.wait_for_timeout(300)
+        pg.set_input_files("#file-input", many); pg.wait_for_selector("#main-results:not(.hidden)", timeout=90000); pg.wait_for_timeout(500)
+        cap, nmap, nrows = pg.text_content("#tl-cap") or "", pg.locator("#pmap button").count(), pg.locator("#sess-tbody tr").count()
+        with pg.expect_download(timeout=90000) as d: pg.click("#btn-dl-pdf")
+        pp = os.path.join(A.out, "process_many_sessions.pdf"); d.value.save_as(pp)
+        from pypdf import PdfReader
+        pt = " ".join((x.extract_text() or "") for x in PdfReader(pp).pages)
+        ok = not perr and "200,005 sessions" in cap and nmap >= 150000 and nrows == 4 and "200,005" in pt
+        check("writing process: 200 000 session ids + 150 000 paragraphs (no stack overflow; page + PDF)", ok, f"errors={perr[:2]}, cap={cap[:50]!r}, map={nmap}, rows={nrows}, pdf={'200,005' in pt}")
+    except Exception as e: check("writing process: 200 000 session ids + 150 000 paragraphs (no stack overflow; page + PDF)", False, str(e)[:160])
 
     # 3b. reference check: retraction / concern notices from already-fetched records (mocked Crossref + OpenAlex), EN and ZH
     for lang in ["en", "zh"]:
@@ -460,7 +545,7 @@ with sync_playwright() as p:
                       and "Retraction / concern notices" not in stats and "1 reference(s) have a DOI" in summ and "matched record" not in summ)
                 with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
                 cp = os.path.join(A.out, "references_doi.csv"); d.value.save_as(cp); csv = open(cp, encoding="utf-8").read()
-                ok_csv = csv.splitlines()[0].endswith('"doi_title_mismatch"') and "[record of the cited DOI; title differs] retraction 10.5555/rn.othernotice [retraction-watch]" in csv and csv.count('"yes"') == 2
+                ok_csv = csv.splitlines()[0].endswith('"doi_title_mismatch","differences"') and "[record of the cited DOI; title differs] retraction 10.5555/rn.othernotice [retraction-watch]" in csv and csv.count('"yes"') == 2
                 check("reference check CSV marks DOI title mismatch", ok_csv, csv.splitlines()[0][-60:])
                 with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-html")
                 hp = os.path.join(A.out, "references_doi.html"); d.value.save_as(hp); html = open(hp, encoding="utf-8").read()
@@ -489,6 +574,15 @@ with sync_playwright() as p:
             else:
                 ok = (n == 2 and db == [1, 0] and "年份（2011 与 2018）" in txt[0] and "作者（garcia）" in txt[0] and "差异项" not in txt[1]
                       and not any(w in txt[0] for w in ["Differs", "year (", "author ("]))
+            # added 2026-12-23: the CSV has a "differences" column, in English in both page languages (like its header and notices)
+            with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+            cp = os.path.join(A.out, f"references_diff_{lang}.csv"); d.value.save_as(cp)
+            import csv as _csv
+            rows = list(_csv.reader(open(cp, encoding="utf-8", newline="")))
+            hd = rows[0]; di = hd.index("differences") if "differences" in hd else -1
+            ok_c = (di == len(hd) - 1 and len(rows) == 3 and all(len(r) == len(hd) for r in rows)
+                    and rows[1][di] == "the DOI belongs to a record with a different title; year (2011 vs 2018); author (garcia)" and rows[2][di] == "")
+            check(f"reference check {lang} CSV differences column (English)", ok_c, repr([r[di] for r in rows[1:]] if di >= 0 else hd[-3:])[:200])
             check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", ok, " | ".join(x[-120:].replace("\n", " ") for x in txt)[:240])
         except Exception as e: check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", False, str(e)[:160])
     m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")
@@ -593,6 +687,39 @@ with sync_playwright() as p:
         check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", ok, f"en={ {k: v for k, v in e.items() if k != 'pdf'} }, zh={ {k: v for k, v in z.items() if k != 'pdf'} }, zh pdf={zp[:40]!r}")
     except Exception as e: check("readability print layout (no input/header/button, hatch + underline kept, PDF EN/ZH)", False, str(e)[:160])
 
+    # 3f. screen contrast in both themes (added 2026-12-26): muted text (--fg-3) was 3.3–3.8:1 in the light theme and 4.0:1 on
+    # dark cards; the evidence-tier colours were below 4.5:1 on light backgrounds. Every visible text element on the home page,
+    # Tools, the detector result (demo sample, EN and ZH), the Similarity mode result and the four tool pages with results (EN
+    # and ZH) must reach 4.5:1 (3:1 large) against the background it is actually drawn on, in the dark and the light theme.
+    try:
+        bad, tot, skp = [], 0, []
+        def scr(q, tag):
+            r = screen_low(q); seen = set()
+            for x in r["bad"]:
+                k = (x["t"], x["col"], x["bg"])
+                if k not in seen: seen.add(k); bad.append(f"{tag}: {x['t']} {x['txt'][:18]!r} {x['ratio']} ({x['col']} on {x['bg']})")
+            if r["skip"]: skp.append(f"{tag}: {r['skip']} {r['skipped'][:3]} {r['fmts'][:2]}")
+            return r["n"]
+        for th in ["dark", "light"]:
+            q = page("en", theme=th); q.goto(B + "index.html"); q.wait_for_timeout(800); tot += scr(q, f"{th} home")
+            q.goto(B + "index.html#tools"); q.wait_for_timeout(600); tot += scr(q, f"{th} tools")
+            q.goto(B + "index.html#detect"); q.wait_for_timeout(1000); q.select_option("#sample", "ai"); q.wait_for_timeout(300); q.click("#go")
+            q.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); q.wait_for_timeout(400)
+            tot += scr(q, f"{th} detector result en"); q.click("#langBtn"); tot += scr(q, f"{th} detector result zh"); q.close()
+            q = page("en", theme=th); q.goto(B + "index.html#detect"); q.wait_for_timeout(1000)
+            q.fill("#input", SIMDOC); q.click('.modes [data-mode="similarity"]'); q.wait_for_timeout(300)
+            q.click("#go"); q.wait_for_selector("#simPanel .simbig", timeout=120000); q.wait_for_timeout(500)
+            q.evaluate("() => { const d = document.querySelector('#simPanel #simPhrases'); if (d) d.open = true; }"); tot += scr(q, f"{th} similarity mode"); q.close()
+            for url, prep in [("readability.html", lambda q: (q.fill("#rd-text", ESSAY), q.click("#btn-run"), q.wait_for_selector("#results-panel:not(.hidden)"))),
+                              ("references.html", lambda q: (q.fill("#entries-box", REFS), q.click("#btn-check"), q.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000))),
+                              ("process.html", lambda q: (q.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")), q.wait_for_selector("#main-results:not(.hidden)", timeout=60000))),
+                              ("similarity.html", lambda q: None)]:
+                for lang in ["en", "zh"]:
+                    q = page(lang, theme=th); q.goto(B + url); q.wait_for_timeout(400); prep(q); q.wait_for_timeout(600)
+                    tot += scr(q, f"{th} {url} {lang}"); q.close()
+        check("screen contrast: text readable in the dark and light themes (detector, similarity mode, tools; EN/ZH)", not bad and not skp and tot > 600,
+              f"{tot} text elements" + ("; low: " + "; ".join(bad) if bad else "") + ("; skipped: " + "; ".join(skp) if skp else ""))
+    except Exception as e: check("screen contrast: text readable in the dark and light themes (detector, similarity mode, tools; EN/ZH)", False, str(e)[:160])
     # 3d. upload fuzz (added 2026-12-11): malformed .docx files from make_fuzz.py must give a readable EN/ZH message,
     # never a page error, a hang, raw library text or (for a damaged body) a silent empty report; valid odd files still load.
     try:
