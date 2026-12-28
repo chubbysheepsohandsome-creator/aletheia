@@ -197,12 +197,12 @@
       for (const [qi, q] of Q.entries()) {
         jobs.push(wq(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=2&srwhat=text&srsearch=${encodeURIComponent('"' + q.q + '"')}`)
           .then((j) => { for (const h of ((j.query || {}).search || [])) { const t = h.title; if (!wikiTitles.has(t)) wikiTitles.set(t, new Set()); wikiTitles.get(t).add(qi); } })
-          .catch((e) => { ab(e); failed.wiki++; }).finally(() => tick("Searching Wikipedia and OpenAlex")));
+          .catch((e) => { ab(e); failed.wiki++; q.wikiFail = true; }).finally(() => tick("Searching Wikipedia and OpenAlex")));
       }
       for (const qi of QO) { const q = Q[qi];
         jobs.push(oq(`https://api.openalex.org/works?per-page=3&select=id,title,doi,publication_year,primary_location,abstract_inverted_index&filter=fulltext.search:${encodeURIComponent('"' + q.q + '"')}`)
           .then((j) => { for (const w of (j.results || [])) { const s = addSource("oa:" + w.id, { type: "publication", title: w.title || "Untitled work", url: w.doi || w.id, year: w.publication_year, venue: w.primary_location && w.primary_location.source ? w.primary_location.source.display_name : "", toks: tokenize(absText(w.abstract_inverted_index)) }); s.phraseQ.add(qi); } })
-          .catch((e) => { ab(e); failed.openalex++; }).finally(() => tick("Searching Wikipedia and OpenAlex")));
+          .catch((e) => { ab(e); failed.openalex++; q.openalexFail = true; }).finally(() => tick("Searching Wikipedia and OpenAlex")));
       }
       // general web search through ALETHEIA's relay (keeps the search key off the site); opts.webSearch is the relay's base URL
       const webBase = opts.webSearch ? String(opts.webSearch).replace(/\/+$/, "") : "";
@@ -215,8 +215,8 @@
         const QW = Q.length <= 20 ? Q.map((q, qi) => qi) : Array.from({ length: 20 }, (_, k) => Math.floor((k * Q.length) / 20));
         QW.forEach((qi) => { Q[qi].web = true; });
         jobs.push(post("/search", { queries: QW.map((qi) => Q[qi].q) })
-          .then((j) => { webHits = (Array.isArray(j.results) ? j.results : []).map((h) => Object.assign({}, h, { queries: (h.queries || []).map((k) => QW[k]).filter((qi) => qi != null) })); searches.web = j.searched || 0; failed.web += j.failed || 0; })
-          .catch((e) => { ab(e); searches.web = searches.web || 1; failed.web += searches.web; }).finally(() => tick("Searching the web")));
+          .then((j) => { webHits = (Array.isArray(j.results) ? j.results : []).map((h) => Object.assign({}, h, { queries: (h.queries || []).map((k) => QW[k]).filter((qi) => qi != null) })); searches.web = j.searched || 0; failed.web += j.failed || 0; if (j.searched > 0 && j.failed >= j.searched) QW.forEach((qi) => { Q[qi].webFail = true; }); })
+          .catch((e) => { ab(e); searches.web = searches.web || 1; failed.web += searches.web; QW.forEach((qi) => { Q[qi].webFail = true; }); }).finally(() => tick("Searching the web")));
       }
       await Promise.all(jobs); ab();
       // Wikipedia page texts (at most 12 pages, the ones hit by the most phrases first)
@@ -326,14 +326,16 @@
              bibliographyFound: P.bib >= 0 };
   }
 
-  // the phrases that were searched online, in document order, with where each was sent and which counted sources (numbers as in S) cover it
+  // the phrases that were searched online, in document order, with where each was sent and which counted sources (numbers as in S) cover it;
+  // failed: the services whose search for this phrase got no answer; unchecked: every search for it failed (so "none" means "not checked", not "no match")
   function searchedPhrases(R, S) {
     const Q = (R && R.Q) || [], P = R && R.P; if (!P || !Q.length) return [];
     const owner = new Map(); if (S && S.blocks) for (const b of S.blocks) for (let i = b.from; i <= b.to; i++) owner.set(i, b.n);
     return Q.map((q, i) => {
       const a = P.toks[q.tok[0]], z = P.toks[q.tok[q.tok.length - 1]];
       const ns = [...new Set(q.tok.map((t) => owner.get(t)).filter((n) => n != null))].sort((x, y) => x - y);
-      return { n: i + 1, q: q.q, text: P.text.slice(a.s, z.e).replace(/\s+/g, " "), services: ["wiki", "openalex", "web"].filter((k) => q[k]), sources: ns };
+      const services = ["wiki", "openalex", "web"].filter((k) => q[k]), failed = services.filter((k) => q[k + "Fail"]);
+      return { n: i + 1, q: q.q, text: P.text.slice(a.s, z.e).replace(/\s+/g, " "), services, failed, unchecked: services.length > 0 && failed.length === services.length, sources: ns };
     });
   }
 
@@ -449,12 +451,12 @@
     const PH = searchedPhrases(R, S);
     if (PH.length) {
       newPage(); setF("normal", 9, C.mute); doc.text("APPENDIX · PHRASES SEARCHED ONLINE", MX, y); y += 20;
-      const cnt = (k) => PH.filter((p) => p.services.includes(k)).length, nWeb = cnt("web");
-      para(`Only these ${PH.length} phrases left the browser, never the whole document. Each was searched as an exact phrase, ignoring case and punctuation: ${cnt("wiki")} on Wikipedia, ${cnt("openalex")} on OpenAlex${nWeb ? `, ${nWeb} on the web search` : ""}. "Counted in" names the numbered sources whose counted match covers the phrase under the current filters; "none" means no counted match covers it.`, 8.5, C.mute);
+      const cnt = (k) => PH.filter((p) => p.services.includes(k)).length, nWeb = cnt("web"), nFail = PH.filter((p) => p.failed.length).length;
+      para(`Only these ${PH.length} phrases left the browser, never the whole document. Each was searched as an exact phrase, ignoring case and punctuation: ${cnt("wiki")} on Wikipedia, ${cnt("openalex")} on OpenAlex${nWeb ? `, ${nWeb} on the web search` : ""}. "Counted in" names the numbered sources whose counted match covers the phrase under the current filters; "none" means no counted match covers it.${nFail ? ` "(failed)" marks a search that got no answer (network or daily limit), so the phrase was not checked there; ${nFail} of the ${PH.length} phrases have at least one failed search.` : ""}`, 8.5, C.mute);
       y += 6; const SV = { wiki: "Wikipedia", openalex: "OpenAlex", web: "Web" };
       PH.forEach((p) => { need(30); setF("bold", 8.5, C.mute); doc.text(String(p.n) + ".", MX, y);
         para(`"${p.text}"`, 9, C.ink, "normal", W - 2 * MX - 22, MX + 22, 1.35);
-        para(`Searched on: ${p.services.map((k) => SV[k]).join(", ")} · Counted in: ${p.sources.length ? "source " + p.sources.join(", ") : "none"}`, 7.5, C.mute, "normal", W - 2 * MX - 22, MX + 22, 1.35); y += 4; });
+        para(`Searched on: ${p.services.map((k) => SV[k] + (p.failed.includes(k) ? " (failed)" : "")).join(", ")} · Counted in: ${p.sources.length ? "source " + p.sources.join(", ") : p.unchecked ? "none (every search for this phrase failed, so it was not checked)" : "none"}`, 7.5, C.mute, "normal", W - 2 * MX - 22, MX + 22, 1.35); y += 4; });
     }
     // footers
     const pages = doc.getNumberOfPages();

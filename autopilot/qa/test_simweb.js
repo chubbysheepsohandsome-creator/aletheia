@@ -67,5 +67,35 @@ t("searchedPhrases is empty without online phrases", () => { assert.deepStrictEq
   assert.deepStrictEqual(sent.web, L.map((p) => p.q), "the relay got exactly the listed phrases");
   const off = await A.check(d3, { online: false }); assert.deepStrictEqual(A.searchedPhrases(off, A.summarise(off, {})), []);
   n++; console.log("ok check() records where each phrase was sent (mocked)");
+  // 2026-12-28: a failed search is recorded per phrase and service, so "Counted in: none" is no longer shown for a phrase that was never checked
+  {
+    const H = { get: () => null }, ok = (j) => ({ ok: true, status: 200, headers: H, json: async () => j }), bad = () => ({ ok: false, status: 400, headers: H, json: async () => ({}) });
+    const first = A.pickQueries(A.prepare(d3), 40)[0].q;
+    globalThis.fetch = async (url, o) => {
+      const u = decodeURIComponent(String(url));
+      if (u.includes("wikipedia.org")) return u.includes(first) ? ok({ query: { search: [] } }) : bad(); // only the first phrase is answered by Wikipedia
+      if (u.includes("openalex.org")) return bad();                                                    // OpenAlex fails for every phrase
+      if (String(url).startsWith("http://relay.test/search")) return { ok: false, status: 503, headers: H, json: async () => ({}) }; // relay down
+      throw new Error("unexpected request " + u);
+    };
+    const R2 = await A.check(d3, { online: true, webSearch: "http://relay.test" });
+    const L2 = A.searchedPhrases(R2, A.summarise(R2, {}));
+    assert.strictEqual(L2.length, 3); assert.strictEqual(L2[0].q, first);
+    assert.deepStrictEqual(L2.map((p) => p.failed), [["openalex", "web"], ["wiki", "web"], ["wiki", "openalex", "web"]]);
+    assert.deepStrictEqual(L2.map((p) => p.unchecked), [false, true, true], "unchecked only when every service it was sent to failed");
+    assert.strictEqual(R2.failed.wiki, 2); assert.strictEqual(R2.failed.openalex, 2);
+    // the relay answered but every phrase failed there: all its phrases are marked; a partial failure (unknown which) marks none
+    for (const [searched, failedN, want] of [[3, 3, true], [3, 1, false]]) {
+      globalThis.fetch = async (url, o) => { const u = String(url);
+        if (u.includes("wikipedia.org")) return ok({ query: { search: [] } }); if (u.includes("openalex.org")) return ok({ results: [] });
+        if (u.startsWith("http://relay.test/search")) return ok({ results: [], searched, failed: failedN }); throw new Error("unexpected " + u); };
+      const R3 = await A.check(d3, { online: true, webSearch: "http://relay.test" }), L3 = A.searchedPhrases(R3, A.summarise(R3, {}));
+      assert.deepStrictEqual(L3.map((p) => p.failed.includes("web")), [want, want, want], `relay searched ${searched}, failed ${failedN}`);
+      assert.ok(L3.every((p) => !p.unchecked && !p.failed.includes("wiki")));
+    }
+    // every search answered: nothing marked
+    assert.ok(L.every((p) => p.failed.length === 0 && p.unchecked === false));
+  }
+  n++; console.log("ok check() records failed searches per phrase (mocked)");
   console.log(`${n} simweb tests passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

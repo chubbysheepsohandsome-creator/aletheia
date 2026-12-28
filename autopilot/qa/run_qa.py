@@ -425,6 +425,36 @@ with sync_playwright() as p:
             pg.evaluate("() => { const m = document.getElementById('msg'); m.hidden = false; m.textContent = 'Deep Scan could not finish: unknown error. Please try again, or try a shorter extract.'; }"); pg.wait_for_timeout(200)
             mt = pg.inner_text("#msg"); check("Deep Scan error message fully in ZH", "深度扫描未能完成" in mt and "未知错误" in mt and not re.search(r"[A-Za-z]{3,}", mt), mt[:60])
 
+    # 2026-12-28: failed searches are shown per phrase (OpenAlex and the relay fail, Wikipedia answers only phrases from the mock article)
+    FAILJS = """(keep) => { const f = window.fetch; window.fetch = (u, o) => { const s = decodeURIComponent(String(u));
+        if (s.includes('openalex.org')) return Promise.resolve(new Response('{}', { status: 400 }));
+        if (s.includes('workers.dev') || s.includes('localhost:8787')) return Promise.resolve(new Response('{}', { status: 503 }));
+        if (s.includes('wikipedia.org') && s.includes('list=search')) { const m = s.match(/srsearch="([^"]*)"/); if (!m || !keep.includes(m[1])) return Promise.resolve(new Response('{}', { status: 400 })); }
+        return f(u, o); }; }"""
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "index.html#detect"); pg.wait_for_timeout(1000)
+            pg.evaluate(FAILJS, norm(WIKI))
+            pg.fill("#input", SIMDOC); pg.click('.modes [data-mode="similarity"]'); pg.wait_for_timeout(300)
+            pg.click("#go"); pg.wait_for_selector("#simPanel .simbig", timeout=120000); pg.wait_for_timeout(500)
+            ph = pg.evaluate("""() => { const d = document.querySelector('#simPanel #simPhrases'); if (!d) return null; d.open = true;
+                const li = [...d.querySelectorAll('.phr li')]; return { sum: d.querySelector('summary').innerText, n: li.length, txt: d.innerText,
+                  counted: li.filter(x => x.querySelector('.snum')).length, unchecked: li.filter(x => /Not checked|未能检查/.test(x.innerText)).length,
+                  marks: d.querySelectorAll('.phr .phfail').length }; }""")
+            okf = ph and ph["n"] >= 3 and ph["counted"] >= 1 and ph["unchecked"] >= 1 and ph["counted"] + ph["unchecked"] <= ph["n"] and ph["marks"] > ph["n"]
+            if lang == "en": okf = okf and "with a failed search" in ph["sum"] and "OpenAlex (failed)" in ph["txt"] and "Web (failed)" in ph["txt"] and "Not checked: every search for this phrase failed" in ph["txt"] and "got no answer" in ph["txt"]
+            else: okf = okf and "个有搜索失败" in ph["sum"] and "OpenAlex（失败）" in ph["txt"] and "网络搜索（失败）" in ph["txt"] and "未能检查" in ph["txt"] and "没有得到回应" in ph["txt"] and "(failed)" not in ph["txt"] and "Not checked" not in ph["txt"]
+            check(f"similarity {lang} phrases list shows failed searches", bool(okf), f"{ph and ph['n']} phrases, {ph and ph['counted']} counted, {ph and ph['unchecked']} not checked, {ph and ph['marks']} marks, {ph and ph['sum'][:60]!r}")
+            if lang == "en":
+                pg.locator("#simPhrases").screenshot(path=os.path.join(A.out, "sim_phrases_failed_en.png"))
+                with pg.expect_download(timeout=60000) as d: pg.click("#simPdf")
+                sp = os.path.join(A.out, "similarity_failed.pdf"); d.value.save_as(sp)
+                from pypdf import PdfReader
+                t = re.sub(r"\s+", " ", " ".join((x.extract_text() or "") for x in PdfReader(sp).pages))
+                check("similarity PDF marks failed searches per phrase", "OpenAlex (failed)" in t and "every search for this phrase failed" in t and "have at least one failed search" in t and "NaN" not in t and "undefined" not in t, f"{len(t)} chars")
+            pg.close()
+        except Exception as e: check(f"similarity {lang} phrases list shows failed searches", False, str(e)[:160])
+
     # 3. writing process page with fixtures
     os.makedirs(os.path.join(HERE, "fx"), exist_ok=True)
     if not os.path.exists(os.path.join(HERE, "fx", "rich.docx")): subprocess.run([sys.executable, os.path.join(HERE, "make_fixture.py"), os.path.join(HERE, "fx", "rich.docx")], check=False)
