@@ -137,6 +137,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
           <div class="meter-k"><span data-i18n="mLittle">Little</span><span data-i18n="mSome">Some</span><span data-i18n="mRich">Detailed</span></div>
           <h2 class="vlabel" id="v-label"></h2>
           <p class="vtext" id="v-text"></p>
+          <div class="caution partial hidden" id="v-partial"><span class="ic" aria-hidden="true">!</span><span id="v-partial-t"></span></div>
           <div class="caution"><span class="ic" aria-hidden="true">!</span><span id="v-caution"></span></div>
           <details class="tech" style="margin-top:12px"><summary data-i18n="howSum">How this summary is worked out</summary><p class="cap" data-i18n="howTxt"></p></details>
         </div>
@@ -258,6 +259,11 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       T_none: 'This file does not contain Word’s editing record. That is normal for files exported from Google Docs, Pages, WPS or an online converter, so nothing can be read from it here.',
       tmPart: ', about {m} minutes of editing in total',
       howSum: 'How this summary is worked out', howTxt: 'Sessions decide the level: 6 or more is “detailed”, 3 to 5 is “some”, fewer is “little”. It drops one step if the recorded editing time is shorter than typing the text would take at 40 words a minute (a brisk typing speed, so this check is lenient). Texts under 300 words are “too short to judge”. Long paragraphs written in a single session are listed under observations from 40% of the words but do not change the level, because many people write a paragraph in one sitting.',
+      partH: 'Some details could not be read.', partP: 'Part of this file is damaged or could not be unpacked, so these details are missing: {list}. Everything else in this report comes from the parts that could be read. Saving the file again from Word and adding it again may help.',
+      partCore: 'document properties (created and modified dates, author, revision number)', partApp: 'app statistics (total editing time, the app that saved the file, the template)',
+      partSettings: 'Word’s list of editing sessions (the session count may be lower than Word recorded)', partComments: 'comments', partStyles: 'styles and theme fonts (font details may be incomplete)',
+      partFootnotes: 'footnotes', partRels: 'the list of links and images', partOther: 'another part of the file', partSep: '; ',
+      partStatus: '{name}: some details could not be read because part of the file is damaged. The report says which.', partStatusAnon: 'One of the files is partly damaged, so some details could not be read. The report says which.',
       caution: '<b>Not a verdict.</b> Editing traces show how text got into a file, not who wrote it or whether AI was used. Copying text into a new file, using another editor, or some “Save as” formats remove this history. Use it as a starting point for a conversation, never as evidence on its own.',
       fSessions: 'Editing sessions', fSessionsS: 'times saved with changes', fTime: 'Editing time', fTimeS: 'total minutes open in Word', fTimeNA: 'not recorded',
       fWords: 'Words', fWordsS: 'in the body text', fBulk: 'Within a single session', fBulkS: 'of words, in long paragraphs written in one session and not edited later',
@@ -347,6 +353,11 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       T_none: '这个文件里没有 Word 的编辑记录。从 Google Docs、Pages、WPS 或在线转换导出的文件通常都是这样，所以这里读不出任何信息。',
       tmPart: '，累计编辑约 {m} 分钟',
       howSum: '这个总结是怎么得出的', howTxt: '等级由编辑会话的次数决定：6 次及以上为“丰富”，3 到 5 次为“一般”，更少为“很少”。如果记录的编辑时长比按每分钟 40 词打完这些字所需的时间还短，就降一级（每分钟 40 词已经算打字很快，所以这项检查比较宽松）。不到 300 词的文本标为“文字太短，难以判断”。在单次会话里写成的长段落，占到 40% 以上的词时会列在观察结果里，但不影响等级，因为很多人本来就会一口气写完一段。',
+      partH: '有些信息无法读取。', partP: '这个文件有一部分已损坏或无法解压，因此缺少以下信息：{list}。报告里的其余内容都来自能读取的部分。用 Word 重新保存后再添加，可能会有帮助。',
+      partCore: '文档属性（创建和修改日期、作者、修订号）', partApp: '应用统计（总编辑时长、保存文件的软件、模板）',
+      partSettings: 'Word 的编辑会话列表（会话数可能比 Word 实际记录的少）', partComments: '批注', partStyles: '样式和主题字体（字体信息可能不完整）',
+      partFootnotes: '脚注', partRels: '链接和图片列表', partOther: '文件的其他部分', partSep: '；',
+      partStatus: '{name}：文件有一部分已损坏，有些信息无法读取。报告里说明了是哪些。', partStatusAnon: '有一个文件部分损坏，有些信息无法读取。报告里说明了是哪些。',
       caution: '<b>这不是结论。</b>编辑痕迹只能说明文字是怎么进入文件的，不能说明是谁写的，也不能说明有没有用 AI。把文字复制到新文件、换别的软件编辑、或某些“另存为”格式都会清除这些记录。只能作为沟通的起点，不能单独当作证据。',
       fSessions: '编辑会话', fSessionsS: '次带修改的保存', fTime: '编辑时长', fTimeS: '在 Word 里打开编辑的总分钟数', fTimeNA: '没有记录',
       fWords: '字数', fWordsS: '正文英文词数', fBulk: '在单次会话中写成', fBulkS: '的词所在的长段落是在一次会话里写成、之后没有再改的',
@@ -440,7 +451,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
 
   // Minimal ZIP central-directory reader + DecompressionStream('deflate-raw')
   // Errors carry a code (notzip / ole / nobody / badxml / corrupt / method / toobig) that handleFiles turns into EN/ZH text.
-  const MAX_ENTRY_BYTES = 100 * 1024 * 1024; // stop unpacking one XML part after 100 MB (no real document.xml is this big)
+  const MAX_ENTRY_BYTES = 100 * 1024 * 1024; // stop unpacking after 100 MB in total across the parts read (no real document.xml is this big)
   const docxErr = (code, detail) => Object.assign(new Error(detail || code), { code });
   async function unzipDocx(arrayBuffer) {
     const view = new DataView(arrayBuffer);
@@ -460,7 +471,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     const cdOffset = view.getUint32(eocdOffset + 16, true);
     const decoder = new TextDecoder('utf-8');
     const entries = new Map();
-    let ptr = cdOffset;
+    let ptr = cdOffset, unpacked = 0; // running total over every part read from this file (parts are read one after another)
 
     for (let i = 0; i < entryCount; i++) {
       if (ptr + 46 > bytes.length || view.getUint32(ptr, true) !== 0x02014b50) break;
@@ -485,6 +496,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
       const dataStart = lp + 30 + lNameLen + lExtraLen;
       const slice = bytes.subarray(dataStart, dataStart + meta.compSize);
       if (meta.method === 0) {
+        unpacked += slice.length;
+        if (unpacked > MAX_ENTRY_BYTES) throw docxErr('toobig', entryName + ': over ' + MAX_ENTRY_BYTES + ' bytes unpacked in total');
         return decoder.decode(slice);
       }
       if (meta.method === 8) {
@@ -497,8 +510,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
           for (;;) {
             const { done, value } = await reader.read();
             if (done) break;
-            total += value.length;
-            if (total > MAX_ENTRY_BYTES) { reader.cancel().catch(() => {}); throw docxErr('toobig', entryName + ' is over ' + MAX_ENTRY_BYTES + ' bytes unpacked'); }
+            total += value.length; unpacked += value.length;
+            if (unpacked > MAX_ENTRY_BYTES) { reader.cancel().catch(() => {}); throw docxErr('toobig', entryName + ' is over ' + MAX_ENTRY_BYTES + ' bytes unpacked'); }
             chunks.push(value);
           }
         } catch (e) {
@@ -562,15 +575,22 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
   async function analyzeDocx(file) {
     const buf = await file.arrayBuffer();
     const zip = await unzipDocx(buf);
-    const [coreXml, appXml, settingsXml, docXml, commentsXml] = await Promise.all([
-      zip.readTextEntry('docProps/core.xml'),
-      zip.readTextEntry('docProps/app.xml'),
-      zip.readTextEntry('word/settings.xml'),
-      zip.readTextEntry('word/document.xml'),
-      zip.readTextEntry('word/comments.xml')
-    ]);
-
+    // The document text comes first: if it cannot be read the whole file fails, as before.
+    const docXml = await zip.readTextEntry('word/document.xml');
     if (!docXml) throw docxErr('nobody', 'Missing word/document.xml');
+    // Optional parts (2026-12-29): a damaged one no longer fails the whole file. It is left out and named in the
+    // report (damagedParts). A part that is simply absent is normal (e.g. no comments) and is not reported.
+    const damaged = [];
+    const readOpt = async (entryName, key) => {
+      let x = null;
+      try { x = await zip.readTextEntry(entryName); } catch (e) { if (e && e.code === 'browser') throw e; console.warn('docx part', entryName, e); damaged.push(key); return null; }
+      if (x && !parseXml(x)) { console.warn('docx part', entryName, 'is not well-formed XML'); damaged.push(key); return null; }
+      return x;
+    };
+    const coreXml = await readOpt('docProps/core.xml', 'core');
+    const appXml = await readOpt('docProps/app.xml', 'app');
+    const settingsXml = await readOpt('word/settings.xml', 'settings');
+    const commentsXml = await readOpt('word/comments.xml', 'comments');
     const coreDoc = parseXml(coreXml);
     const appDoc = parseXml(appXml);
     const setDoc = parseXml(settingsXml);
@@ -721,9 +741,11 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     }));
 
     let detail = null;
-    try { detail = await extraDetail(zip, bodyDoc, paragraphs, trackedChanges, comments, settingsXml); } catch (e) { console.warn('detail', e); }
+    const optZip = { readTextEntry: n => readOpt(n, { 'word/styles.xml': 'styles', 'word/theme/theme1.xml': 'styles', 'word/footnotes.xml': 'footnotes', 'word/_rels/document.xml.rels': 'rels' }[n] || 'other') };
+    try { detail = await extraDetail(optZip, bodyDoc, paragraphs, trackedChanges, comments, settingsXml); } catch (e) { console.warn('detail', e); }
     return {
       detail,
+      damagedParts: [...new Set(damaged)],
       fileName: file.name,
       meta,
       rsidRoot,
@@ -753,9 +775,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
   // ===== V1.9.8: detailed reading of formatting, language, structure and characters =====
   // Everything here describes the file. None of it shows who wrote the text or whether AI was used.
   async function extraDetail(zip, bodyDoc, paragraphs, trackedChanges, comments, settingsXml) {
-    const [stylesXml, themeXml, footXml, relsXml] = await Promise.all([
-      zip.readTextEntry('word/styles.xml'), zip.readTextEntry('word/theme/theme1.xml'),
-      zip.readTextEntry('word/footnotes.xml'), zip.readTextEntry('word/_rels/document.xml.rels')]);
+    const stylesXml = await zip.readTextEntry('word/styles.xml'), themeXml = await zip.readTextEntry('word/theme/theme1.xml');
+    const footXml = await zip.readTextEntry('word/footnotes.xml'), relsXml = await zip.readTextEntry('word/_rels/document.xml.rels');
     const kidsOf = (el, ln) => { const out = []; if (!el) return out; for (const c of el.children) if (c.localName === ln) out.push(c); return out; };
     const kid = (el, ln) => kidsOf(el, ln)[0] || null;
     const all = (doc, ln) => { const out = []; if (!doc) return out; const els = doc.getElementsByTagName('*'); for (let i = 0; i < els.length; i++) if (els[i].localName === ln) out.push(els[i]); return out; };
@@ -917,6 +938,12 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
   }
 
 
+  // Which optional parts were damaged (analyzeDocx damagedParts), in plain words; '' when none
+  const PART_KEY = { core: 'partCore', app: 'partApp', settings: 'partSettings', comments: 'partComments', styles: 'partStyles', footnotes: 'partFootnotes', rels: 'partRels' };
+  function partialText(doc) {
+    const d = (doc && doc.damagedParts) || [];
+    return d.length ? t('partP', { list: d.map(k => t(PART_KEY[k] || 'partOther')).join(t('partSep')) }) : '';
+  }
   // Readable reason for a file that could not be read (technical detail stays in the console)
   function docxErrText(err) {
     const k = { notzip: 'errNotZip', ole: 'errOle', nobody: 'errNoBody', badxml: 'errBadXml', corrupt: 'errCorrupt', method: 'errMethod', toobig: 'errTooBig', browser: 'errBrowser' }[err && err.code];
@@ -928,7 +955,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     for (const f of list) {
       const nm = revealNames ? f.name : t('aFile');
       if (!/\.docx$/i.test(f.name)) { msgs.push(t('rejectNonDocx', { name: nm })); continue; }
-      try { filesData.push(await analyzeDocx(f)); } catch (err) { console.warn('docx', err); msgs.push(t(revealNames ? 'parseErr' : 'parseErrAnon', { name: nm, err: docxErrText(err) })); }
+      try { const d = await analyzeDocx(f); filesData.push(d); if (d.damagedParts.length) msgs.push(revealNames ? t('partStatus', { name: nm }) : t('partStatusAnon')); } catch (err) { console.warn('docx', err); msgs.push(t(revealNames ? 'parseErr' : 'parseErrAnon', { name: nm, err: docxErrText(err) })); }
     }
     $('status-msg').textContent = msgs.join(' ');
     if (filesData.length) { filesData = sortDrafts(filesData); activeIdx = filesData.length - 1; selectedPara = -1; renderAll(); }
@@ -985,6 +1012,8 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     const tm = A.mins !== null && A.mins > 0 ? t('tmPart', { m: num(A.mins) }) : '';
     $('v-text').textContent = t('T_' + A.level, { s: num(A.sess), pl: A.sess === 1 ? '' : 's', tm });
     $('v-caution').innerHTML = t('caution');
+    const dp = partialText(doc); $('v-partial').classList.toggle('hidden', !dp);
+    $('v-partial-t').innerHTML = dp ? '<b>' + esc(t('partH')) + '</b>' + (lang === 'zh' ? '' : ' ') + esc(dp) : '';
     const facts = summaryFacts(A);
     $('facts').innerHTML = facts.map(([k, v, s]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
   }
@@ -1167,7 +1196,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     return filesData.map((doc, i) => { const A = assess(doc); return {
       file: revealNames ? doc.fileName : t('fileN', { n: i + 1 }), level: A.level, sessions: A.sess, editingMinutes: A.mins, words: A.words, writtenInOneGoPct: Math.round(A.bulk * 100),
       created: doc.meta.created, modified: doc.meta.modified, revision: doc.meta.revision, application: doc.meta.application,
-      trackedChanges: doc.trackedChanges.length, comments: doc.comments.length,
+      trackedChanges: doc.trackedChanges.length, comments: doc.comments.length, damagedParts: doc.damagedParts || [],
       detail: doc.detail ? { mainFormat: doc.detail.mainFont, formats: doc.detail.fmtList, differentlyFormattedParagraphs: doc.detail.islands.map(x => ({ paragraph: x.para, font: x.font, size: x.size, words: x.words })), languages: doc.detail.langs, hiddenWords: doc.detail.hidden, whiteWords: doc.detail.white, tinyWords: doc.detail.tiny, structure: doc.detail.structure, paragraphLength: doc.detail.paraLen, sentenceLength: doc.detail.sentLen, characters: doc.detail.chars, revisionDays: doc.detail.timeline } : null,
       note: 'Editing traces only. Not an AI detector and not proof of authorship.' }; });
   }
@@ -1225,6 +1254,7 @@ table.dt td.bar{width:38%}.sbar{height:9px;border-radius:5px;background:var(--bg
     const cl = pdf.splitTextToSize(clean(t('caution')), W - 2 * MX - 24); setF('normal', 8.5, C.warn);
     pdf.setFillColor(...C.warnBg); pdf.rect(MX, y, W - 2 * MX, cl.length * 12 + 16, 'F'); cl.forEach((l, i) => pdf.text(l, MX + 12, y + 15 + i * 12)); y += cl.length * 12 + 28;
     para('Author names and file names are left out unless “Show file names” was switched on. Paragraph text is never included in this report.', 8, C.mute, 'italic'); y += 4;
+    const dpart = partialText(doc); if (dpart) { para(t('partH') + ' ' + dpart, 9, C.warn); y += 6; }
 
     // 01 summary
     head(t('k1'));

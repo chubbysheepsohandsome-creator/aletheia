@@ -756,6 +756,9 @@ with sync_playwright() as p:
         fzd = os.path.join(A.out, "fuzz"); r = subprocess.run([sys.executable, os.path.join(HERE, "make_fuzz.py"), fzd], capture_output=True, text=True, timeout=120)
         FZ = json.loads(r.stdout); RAW = re.compile(r"ZIP archive|Failed to fetch|Missing word|Unsupported ZIP|Corrupted|Bug :|jszip|xmldom|End of data|TypeError|undefined")
         CJK = re.compile(r"[一-鿿]")
+        PART_LBL = {"en": {"core": "document properties", "app": "app statistics", "settings": "list of editing sessions", "comments": "comments", "styles": "styles and theme fonts"},
+                    "zh": {"core": "文档属性", "app": "应用统计", "settings": "编辑会话列表", "comments": "批注", "styles": "样式和主题字体"}}
+        PART_ST = {"en": "partly damaged", "zh": "部分损坏"}
         for lang in ["en", "zh"]:
             bad = []; e0 = len(errs)
             for c in FZ:
@@ -763,12 +766,37 @@ with sync_playwright() as p:
                 pg.set_input_files("#file-input", os.path.join(fzd, c["file"]))
                 pg.wait_for_function("document.getElementById('status-msg').textContent.trim() || !document.getElementById('main-results').classList.contains('hidden')", timeout=30000)
                 pg.wait_for_timeout(150); st = pg.text_content("#status-msg").strip(); shown = pg.is_visible("#main-results"); dt = time.time() - t0
-                ok = (shown and not st) if c["expect"] == "ok" else (st and not shown and not RAW.search(st) and (lang == "en" or CJK.search(st)) and dt < 10)
+                pv = pg.is_visible("#v-partial"); pt_ = (pg.text_content("#v-partial") or "") if pv else ""
+                if c["expect"] == "ok": ok = shown and not st and not pv
+                elif c["expect"] == "partial":  # 2026-12-29: report loads, status + summary box name the missing details
+                    lbl = PART_LBL[lang]; ok = (shown and pv and not RAW.search(st + pt_) and (PART_ST[lang] in st) and all(lbl[k] in pt_ for k in c["parts"])
+                                                and not [k for k in lbl if k not in c["parts"] and lbl[k] in pt_] and dt < 10)
+                else: ok = st and not shown and not RAW.search(st) and (lang == "en" or CJK.search(st)) and dt < 10
                 if c["kind"] == "ole": ok = ok and ("password" in st if lang == "en" else "密码" in st)
                 if c["kind"] == "toobig": ok = ok and "100 MB" in st
                 if not ok: bad.append(f"{c['file']}: {st[:60]!r} shown={shown} {dt:.1f}s")
                 pg.close()
             check(f"upload fuzz: Writing Process, {len(FZ)} malformed/odd .docx files ({lang})", not bad and len(errs) == e0, "; ".join(bad)[:300] or f"{len(FZ)} files")
+        # 2026-12-29: partly damaged file -> PDF and JSON export say which details are missing; the text-based numbers match a clean read
+        try:
+            pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(200)
+            pg.set_input_files("#file-input", os.path.join(fzd, "core_corrupt.docx")); pg.wait_for_selector("#main-results:not(.hidden)", timeout=30000); pg.wait_for_timeout(300)
+            facts_bad = pg.text_content("#facts") or ""
+            with pg.expect_download(timeout=60000) as d: pg.click("#btn-dl-pdf")
+            pp = os.path.join(A.out, "process_partial.pdf"); d.value.save_as(pp)
+            from pypdf import PdfReader
+            ptx = re.sub(r"\s+", " ", " ".join((x.extract_text() or "") for x in PdfReader(pp).pages))
+            with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-json")
+            jp = os.path.join(A.out, "process_partial.json"); d.value.save_as(jp); J = json.load(open(jp, encoding="utf-8"))
+            jd = (J[0] if isinstance(J, list) else (J.get("files") or [J])[0]).get("damagedParts")
+            pg.close(); pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(200)
+            pg.set_input_files("#file-input", os.path.join(HERE, "fx", "rich.docx")); pg.wait_for_selector("#main-results:not(.hidden)", timeout=30000); pg.wait_for_timeout(300)
+            facts_ok = pg.text_content("#facts") or ""
+            ok = "Some details could not be read" in ptx and "document properties" in ptx and jd == ["core"] and facts_bad == facts_ok
+            check("upload fuzz: partly damaged file named in the PDF and JSON export; same summary facts as a clean read", ok,
+                  f"pdf={'document properties' in ptx}, json={jd}, facts_same={facts_bad == facts_ok}")
+            pg.close()
+        except Exception as e: check("upload fuzz: partly damaged file named in the PDF and JSON export; same summary facts as a clean read", False, str(e)[:160])
         pg = page(); pg.goto(B + "process.html"); pg.wait_for_timeout(200)
         pg.set_input_files("#file-input", [os.path.join(fzd, "bad_xml.docx"), os.path.join(HERE, "fx", "rich.docx")]); pg.wait_for_timeout(1500)
         st = pg.text_content("#status-msg")

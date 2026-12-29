@@ -4,7 +4,9 @@ Usage: python3 make_fuzz.py OUT_DIR   -> writes OUT_DIR/*.docx and prints a JSON
 All content is synthetic (built from autopilot/qa/fx/rich.docx, itself synthetic). Nothing here is committed as a binary:
 the files are rebuilt on every QA run, so the large "bomb" case never sits in the repo.
 expect: "ok"  = the file is valid and must load;
-        "err" = the page must show a readable error, keep working, and raise no page error.
+        "err" = the page must show a readable error, keep working, and raise no page error;
+        "partial" (added 2026-12-29) = only optional parts are damaged: the report must load and name the missing details
+                  ("parts" lists the damaged part keys used by process.html: core, app, settings, comments, styles).
 """
 import io, os, sys, json, zipfile, random, struct
 
@@ -19,6 +21,15 @@ def build(items, method=zipfile.ZIP_DEFLATED):
     with zipfile.ZipFile(b, "w", method) as z:
         for n, d in items: z.writestr(n, d)
     return b.getvalue()
+
+def corrupt_entries(data, names):
+    """XOR the compressed bytes of the named entries so their deflate streams are damaged."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z: infos = [i for i in z.infolist() if i.filename in names]
+    b = bytearray(data)
+    for i in infos:
+        p = i.header_offset; n, x = struct.unpack("<HH", b[p + 26:p + 30]); start = p + 30 + n + x
+        for k in range(start, start + i.compress_size): b[k] ^= 0xA5
+    return bytes(b)
 
 def main(out):
     os.makedirs(out, exist_ok=True); rnd = random.Random(20261211); E = entries(); good = open(SRC, "rb").read()
@@ -71,6 +82,14 @@ def main(out):
                     w.write(b"</w:document>")
             else: zz.writestr(n, d)
     put("bomb.docx", big.getvalue(), "toobig")
+    # 2026-12-29: only optional parts damaged -> the document must still be read, and the report says which details are missing
+    def put_partial(name, data, parts):
+        put(name, data, "partial", "partial"); cases[-1]["parts"] = parts
+    half = lambda d: d[: len(d) // 2]
+    put_partial("core_corrupt.docx", corrupt_entries(build(E), {"docProps/core.xml"}), ["core"])
+    put_partial("app_badxml.docx", build([(n, (half(d) if n == "docProps/app.xml" else d)) for n, d in E]), ["app"])
+    put_partial("settings_styles_bad.docx", corrupt_entries(build([(n, (half(d) if n == "word/styles.xml" else d)) for n, d in E]), {"word/settings.xml"}), ["settings", "styles"])
+    put_partial("comments_badxml.docx", build(E + [("word/comments.xml", b'<?xml version="1.0"?><w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="0"')]), ["comments"])
     print(json.dumps(cases))
 
 if __name__ == "__main__": main(sys.argv[1])
