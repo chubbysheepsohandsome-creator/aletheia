@@ -51,4 +51,16 @@ test("diffText ignores unknown kinds and tolerates odd input", () => {
 test("array.map(diffText) pitfall avoided: page code never passes the index as tr", () => {
   assert.ok(!/\.map\(diffText\)/.test(html), "use .map(d => diffText(d)) so the index is not taken as the translation function");
 });
+// Added 2026-12-30: a '$&' / '$1' in a surname must stay literal ('{a}' is filled by a replacer function, not a string).
+test("placeholder values with $ patterns are inserted literally (t and tEn)", () => {
+  const tPage = grab(/const t = \(k, vars\) => \{[\s\S]*?\n  \};/, "t (page)");
+  assert.ok(/=>\s*String\(vars\[key\]\)/.test(tPage), "t must use a replacer function: " + tPage);
+  const tP = new Function("const I18N = { en: " + JSON.stringify(en) + " }; let lang = 'en';\n" + tPage + "\nreturn t;")();
+  for (const f of [tEn, tP]) {
+    assert.strictEqual(f("diffAuthor", { a: "o$&neil" }), en.diffAuthor.replace("{a}", () => "o$&neil"));
+    assert.ok(f("diffAuthor", { a: "o$&neil" }).includes("o$&neil"));
+    assert.ok(f("diffYear", { a: "$1", b: "$'" }).includes("$1") && f("diffYear", { a: "$1", b: "$'" }).includes("$'"));
+    assert.ok(f("diffYear", { a: 2011, b: 2018 }).includes("2011") && f("diffYear", { a: 2011, b: 2018 }).includes("2018"));
+  }
+});
 console.log(`${n} tests passed`);

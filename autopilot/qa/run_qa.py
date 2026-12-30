@@ -80,7 +80,9 @@ CR = {"10.5555/rn.retracted": cr_work("10.5555/rn.retracted", "Coffee intake and
       "10.5555/rn.clean": cr_work("10.5555/rn.clean", "A tidy study of garden snails", "Lee", 2020),
       "10.5555/rn.eoc": cr_work("10.5555/rn.eoc", "Concerns about rainfall maps in coastal towns", "Brown", 2018, [("expression_of_concern", "10.5555/rn.eocnote", "publisher")]),
       # added 2026-12-09: a DOI whose record has a different title than the reference, and that record is retracted
-      "10.5555/rn.other": cr_work("10.5555/rn.other", "Magnetic fields of distant synthetic asteroids", "Nguyen", 2017, [("retraction", "10.5555/rn.othernotice", "retraction-watch")])}
+      "10.5555/rn.other": cr_work("10.5555/rn.other", "Magnetic fields of distant synthetic asteroids", "Nguyen", 2017, [("retraction", "10.5555/rn.othernotice", "retraction-watch")]),
+      # added 2026-12-30: a title whose last part is a real bracketed term (kept by refparse since 2026-12-30)
+      "10.5555/rn.calcium": cr_work("10.5555/rn.calcium", "Calcium signalling in neurons [Ca2+]", "Lee", 2021)}
 # two references whose DOI resolves to a record with a different title (one of those records lists a retraction notice)
 REFS_DOI = ("Taylor, R. (2017). School gardens and reading scores in rural towns. Journal of Synthetic Tests, 3, 5-9. https://doi.org/10.5555/rn.other\n\n"
             "Lee, K. (2020). Weekend sleep and maths homework in teenagers. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean")
@@ -88,6 +90,10 @@ REFS_DOI = ("Taylor, R. (2017). School gardens and reading scores in rural towns
 # and a reference whose "(available at <DOI link>)" used to leave "(available at" in the parsed title (rn.clean: same title -> Record found)
 REFS_DIFF = ("Garcia, P. (2011). Ocean noise and the hearing of reef fish. Journal of Synthetic Tests, 9, 1-5. https://doi.org/10.5555/rn.eoc\n\n"
              "Lee, K. (2020). A tidy study of garden snails (available at https://doi.org/10.5555/rn.clean).")
+# added 2026-12-30: "[Ca2+]" is part of the title (was dropped as if it were "[Report]"), and an MLA access date is not the
+# publication year (the 2024 access year used to give "year (2024 vs 2021)" against the 2021 record)
+REFS_BRACKET = ("Lee, K. (2021). Calcium signalling in neurons [Ca2+]. Journal of Synthetic Tests, 3, 1-9. https://doi.org/10.5555/rn.calcium\n\n"
+                "Park, M. \"Night-time lunar tides and sleep quality in students.\" Dream Journal, www.example.org/tides. Accessed 3 May 2024.")
 OA_RETRACTED = {"title": "Night-time lunar tides and sleep quality in students", "authorships": [{"author": {"display_name": "M. Park"}}], "publication_year": 2021, "is_retracted": True, "doi": "https://doi.org/10.5555/rn.oa"}
 REFS = ("Smith, J. (2019). Coffee intake and lunar sleep cycles in adults. Journal of Synthetic Tests, 4(2), 1-9. https://doi.org/10.5555/rn.retracted\n\n"
         "Lee, K. (2020). A tidy study of garden snails. Journal of Synthetic Tests, 2, 3-4. https://doi.org/10.5555/rn.clean\n\n"
@@ -615,6 +621,25 @@ with sync_playwright() as p:
             check(f"reference check {lang} CSV differences column (English)", ok_c, repr([r[di] for r in rows[1:]] if di >= 0 else hd[-3:])[:200])
             check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", ok, " | ".join(x[-120:].replace("\n", " ") for x in txt)[:240])
         except Exception as e: check(f"reference check {lang} DOI mismatch lists year/author differences; link in brackets parsed", False, str(e)[:160])
+    # 3b4. (added 2026-12-30) a real bracketed title part is kept and an MLA "Accessed …" date is not the year: both entries are full
+    # matches with no "Differs:" line, in EN and ZH, and the CSV parsed_year is empty for the MLA entry
+    for lang in ["en", "zh"]:
+        try:
+            pg = page(lang); pg.goto(B + "references.html"); pg.wait_for_timeout(500)
+            pg.fill("#entries-box", REFS_BRACKET); pg.click("#btn-check")
+            pg.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); pg.wait_for_timeout(300)
+            cards = pg.locator("#entry-list .entry-card"); n = cards.count(); txt = [cards.nth(i).inner_text() for i in range(n)]
+            found, differs = ("Record found", "Differs") if lang == "en" else ("找到匹配记录", "差异项")
+            ok = n == 2 and all(found in x and differs not in x for x in txt)
+            with pg.expect_download(timeout=30000) as d: pg.click("#btn-dl-csv")
+            cp = os.path.join(A.out, f"references_bracket_{lang}.csv"); d.value.save_as(cp)
+            import csv as _csv
+            rows = list(_csv.reader(open(cp, encoding="utf-8", newline=""))); hd = rows[0]
+            yi, si = hd.index("parsed_year"), hd.index("status")
+            ok_c = len(rows) == 3 and rows[1][yi] == "2021" and rows[2][yi] == "" and rows[1][si] == rows[2][si] == "verified"
+            check(f"reference check {lang} bracketed title part kept, MLA access date not the year", ok and ok_c,
+                  " | ".join(x[-100:].replace("\n", " ") for x in txt)[:220] + f" csv={[(r[si], r[yi]) for r in rows[1:]]}")
+        except Exception as e: check(f"reference check {lang} bracketed title part kept, MLA access date not the year", False, str(e)[:160])
     m = page(w=390); m.goto(B + "references.html"); m.wait_for_timeout(400); m.fill("#entries-box", REFS + "\n\n" + REFS_DOI); m.click("#btn-check")
     m.wait_for_selector("#results-panel:not(.hidden) .entry-card", timeout=60000); m.wait_for_timeout(300); m.screenshot(path=os.path.join(A.out, "references_mobile.png"), full_page=True)
     check("references mobile no overflow with results", m.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"))

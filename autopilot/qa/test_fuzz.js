@@ -43,6 +43,9 @@ const ADVERSARIAL = [
   // many short quotations (2026-12-25: Similarity's quote handling was quadratic in the number of quotes)
   rep("\"ab cd\" ", 20000), rep(" 'ab cd' ", 20000), rep("“ab cd” ", 20000), rep("‘ab cd’ ", 20000), rep("\"ab cd\" 'ef gh' ", 10000),
   rep("(Smith, 2019) ", 10000), rep("[1] ", 20000), rep("References\n", 5000), rep("et al. ", 20000),
+  // access dates, "(n.d.)" and bracketed title parts (2026-12-30: refparse access-date mask, n.d. anchor, [Ca2+] rule)
+  rep("Accessed 3 May. ", 10000), rep("Retrieved May 3, 2024, from ", 5000), rep("(n.d.). ", 15000), rep("n.d. ", 20000),
+  "Lee, K. (2020). Snails " + rep("[Ca2+] ", 8000) + "[Report].", rep("[in Chinese] ", 8000), rep("cited 2024 May 3 ", 8000),
 ];
 
 let n = 0, worst = { ms: 0, what: "" };

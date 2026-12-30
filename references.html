@@ -333,7 +333,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
   const $ = id => document.getElementById(id);
   const t = (k, vars) => {
     let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
-    if (vars) for (const key in vars) s = s.replace('{' + key + '}', vars[key]);
+    if (vars) for (const key in vars) s = s.replace('{' + key + '}', () => String(vars[key]));  // function: a '$&' in a name stays literal
     return s;
   };
 
@@ -996,7 +996,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.5}
   }
   const tEn = (k, vars) => {
     let s = I18N.en[k] || k;
-    if (vars) for (const key in vars) s = s.replace('{' + key + '}', vars[key]);
+    if (vars) for (const key in vars) s = s.replace('{' + key + '}', () => String(vars[key]));  // function: a '$&' in a name stays literal
     return s;
   };
 
