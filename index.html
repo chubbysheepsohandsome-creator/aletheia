@@ -266,7 +266,9 @@ textarea#input::placeholder{color:var(--fg-3)}
 .tip b{font-family:var(--mono);font-weight:500}.tip ul{margin:6px 0 0;padding-left:16px}
 .detail{margin-top:16px;padding:14px 16px;border:1px solid var(--line);font-size:13.5px;display:none;background:var(--bg)}
 .pbars{display:flex;flex-direction:column;gap:8px}
-.prow{display:grid;grid-template-columns:36px 1fr 46px;gap:12px;align-items:center;font-size:12px;cursor:pointer}
+.prow{display:grid;grid-template-columns:36px 1fr 46px;gap:12px;align-items:center;font-size:12px;cursor:pointer;position:relative;width:100%;margin:0;padding:2px 0;border:0;border-radius:3px;background:none;color:inherit;font-family:inherit;text-align:left}
+.prow .ptrack,.prow .pfill{display:block}.prow:focus:not(:focus-visible){outline:none}.prow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}#doc p[data-b]:focus{outline:none}#doc p[data-b]:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+@media (forced-colors:active){.prow:focus-visible,#doc p[data-b]:focus-visible{outline-color:Highlight}}
 .prow .lab,.prow .val{font-family:var(--mono);color:var(--fg-3)} .prow .val{text-align:right;color:var(--fg-2)}
 .ptrack{height:10px;background:var(--track);overflow:hidden}
 .pfill{height:100%}
@@ -788,8 +790,8 @@ table.evt td,table.sig td{vertical-align:top}
           <div class="panel sec"><p class="sec-k">03 · Document</p><h2>Highlighted document</h2><p class="sub">Hover or tap a sentence to see its signals. Highlights show patterns, not proof of authorship.</p><p class="sub kbhint" id="docKbHint"><span class="en-i">Keyboard: press Tab to reach the highlighted sentences, the arrow keys to move between them, Enter to show the details below, and Escape to close them.</span><span class="zh-i">键盘：按 Tab 进入标出的句子，用方向键在它们之间移动，按 Enter 在下方显示详情，按 Esc 关闭。</span></p>
             <div class="legend"><span><i class="sw" style="background:var(--hl-strong)"></i><b class="lgmk" aria-hidden="true">▲</b>Strong AI-like signals</span><span><i class="sw" style="background:var(--hl-moderate)"></i><b class="lgmk" aria-hidden="true">△</b>Moderate</span><span><i class="sw" style="background:var(--hl-human)"></i><b class="lgmk" aria-hidden="true">○</b>Human-like</span><span><i class="sw" style="border:1px solid var(--line-2)"></i>Inconclusive</span><span><i class="sw" style="background:rgba(110,150,255,.5);border-radius:3px"></i>Wording typical of AI text</span><span id="lgSeg" hidden><i class="lgline" aria-hidden="true"></i><em class="en-i">AI-like segment (solid underline)</em><em class="zh-i">AI 式片段（实线下划线）</em></span><span id="lgLead" hidden><i class="lgline lead" aria-hidden="true"></i><em class="en-i">Screening lead (dashed underline)</em><em class="zh-i">筛查线索（虚线下划线）</em></span><label><input type="checkbox" id="showHuman"> Show human-like</label></div>
             <div class="doc" id="doc"></div><div id="detailLive" aria-live="polite"><div class="detail" id="detail" role="region" aria-label="Sentence details"></div></div></div>
-          <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2>Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p>
-            <div class="pbars" id="pbars"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
+          <div class="panel sec"><p class="sec-k">04 · Paragraphs</p><h2 id="pbarsHead">Distribution by paragraph</h2><p class="sub">Each prose paragraph's own AI-like signal level. Click a bar to jump to it.</p><p class="sub kbhint" id="pbarsKbHint"><span class="en-i">Keyboard: press Tab to reach the bars, the arrow keys to move between them, and Enter to go to that paragraph in the highlighted document.</span><span class="zh-i">键盘：按 Tab 进入条形，用方向键在它们之间移动，按 Enter 跳到标注后的文档中的这一段。</span></p>
+            <div class="pbars" id="pbars" role="group" aria-labelledby="pbarsHead"></div><div class="axis"><span></span><div><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><span></span></div></div>
           <div class="panel sec"><p class="sec-k">05 · Evidence</p><h2>Evidence</h2><p class="sub">The first row is the trained model that decides the result; the others are the interpretable signals it is built on.</p><div class="tscroll"><table class="ev" id="ev"></table></div></div>
           <div class="panel sec" id="topPanel"><p class="sec-k">06 · Passages</p><h2>Passages driving the result</h2><p class="sub">The sentences with the strongest AI-like signals.</p><div id="tops"></div></div>
           <div class="disclaimer"><b>How to read this report.</b> ALETHEIA measures patterns, not authorship. Formal, technical, template-based and non-native English writing can show AI-like patterns, and edited AI text can look human. Never use this score alone to accuse anyone of misconduct. Treat it as the start of a conversation, alongside drafts, notes and version history.</div>
@@ -2569,9 +2571,10 @@ function render(r){
   $("#pbars").innerHTML = r.paragraphs.map((p, i) => {
     if (p.local === null) return "";
     const v = p.local, w = Math.max(2, v * 100);
-    return `<div class="prow" data-block="${p.block}" title="${esc(p.preview)}…"><span class="lab">P${i+1}</span><div class="ptrack"><div class="pfill" style="width:${w}%;background:${scoreColor(v)}"></div></div><span class="val">${Math.round(v*100)}</span></div>`;
+    const pv = Math.round(v*100);
+    return `<button type="button" class="prow" data-block="${p.block}" tabindex="-1" title="${esc(p.preview)}…"><span class="lab" aria-hidden="true">P${i+1}</span><span class="ptrack" aria-hidden="true"><span class="pfill" style="width:${w}%;background:${scoreColor(v)}"></span></span><span class="val" aria-hidden="true">${pv}</span><span class="sr-only">${bz(`Paragraph ${i+1}: AI-like signal level ${pv} of 100. Go to this paragraph in the highlighted document.`, `第 ${i+1} 段：AI 信号强度 ${pv}（满分 100）。跳到标注后的文档中的这一段。`)}</span></button>`;
   }).join("");
-  $$("#pbars .prow").forEach(row => row.onclick = () => { const el = $(`#doc [data-b="${row.dataset.block}"]`); if (el) { el.scrollIntoView({ behavior: (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "center" }); el.animate([{ background: "#e3f0f1" }, { background: "transparent" }], { duration: 1400 }); } });
+  pbarsBind();
 
   // Evidence table
   const maxAbs = 2.5;
@@ -2714,6 +2717,47 @@ function kbList(){
   return hl.length ? hl : all;
 }
 function kbRove(el){ $$("#doc .s[tabindex]").forEach(x => x.setAttribute("tabindex", x === el ? "0" : "-1")); }
+// 2026-12-31 (display only): the paragraph bars are buttons with one Tab stop (roving tabindex like the sentences);
+// arrows / Home / End move, Enter or Space (native button) goes to the paragraph. From the keyboard (click detail 0)
+// focus moves to that paragraph too, like a skip link; a mouse click only scrolls, as before.
+function pbarsBind(){
+  const rows = $$("#pbars .prow"), hint = $("#pbarsKbHint");
+  if (hint) hint.hidden = !rows.length;
+  if (rows[0]) rows[0].setAttribute("tabindex", "0");
+  const rove = (el) => rows.forEach(x => x.setAttribute("tabindex", x === el ? "0" : "-1"));
+  rows.forEach(row => row.onclick = (e) => {
+    rove(row);
+    const el = $(`#doc [data-b="${row.dataset.block}"]`); if (!el) return;
+    const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "center" });
+    el.animate([{ background: "#e3f0f1" }, { background: "transparent" }], { duration: 1400 });
+    if (e && e.detail === 0) { el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true }); }
+  });
+  const box = $("#pbars"); if (!box) return;
+  box.onkeydown = (e) => {
+    const el = e.target.closest && e.target.closest(".prow"); if (!el || e.altKey || e.ctrlKey || e.metaKey) return;
+    const i = rows.indexOf(el); let j = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") j = Math.min(rows.length - 1, i + 1);
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = Math.max(0, i - 1);
+    else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = rows.length - 1;
+    else return;
+    e.preventDefault();
+    if (j >= 0 && rows[j]) { rove(rows[j]); rows[j].focus(); }
+  };
+}
+// 2026-12-31: Escape closes the sentence details whatever has focus (e.g. after a mouse click on a sentence that is not
+// highlighted, focus stays on the page body). Not while a dialog or the level list is open, and not from a text field.
+// The tooltip's capture-phase handler and the #doc handler call preventDefault, so one Escape still does one thing.
+document.addEventListener("keydown", (e) => {
+  if ((e.key !== "Escape" && e.key !== "Esc") || e.defaultPrevented) return;
+  const d = document.getElementById("detail"); if (!d || d.style.display !== "block") return;
+  if (document.querySelector(".modal:not([hidden])")) return;
+  const pk = document.getElementById("picker"); if (pk && pk.querySelector("[role=listbox]:not([hidden]),.picklist:not([hidden])")) return;
+  const ae = document.activeElement;
+  if (ae && ae !== document.body && ae !== document.documentElement && (!ae.closest("#results") || ae.matches("input,textarea,select,[contenteditable],[contenteditable] *"))) return;
+  e.preventDefault(); d.style.display = "none"; d.innerHTML = ""; $$("#doc .s.sel").forEach(x => x.classList.remove("sel"));
+});
 function kbSetup(){
   const doc = $("#doc"), cur = doc.querySelector('.s[tabindex="0"]'), L = kbList();
   $$("#doc .s[tabindex]").forEach(x => { x.removeAttribute("tabindex"); x.removeAttribute("role"); x.removeAttribute("aria-controls"); });

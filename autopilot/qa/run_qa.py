@@ -324,6 +324,57 @@ with sync_playwright() as p:
             check("hover tooltip: first Escape hides the tooltip, the second closes the details", t6["vis"] and t6["det"] == "block" and not t7["vis"] and t7["det"] == "block" and t8["det"] == "none",
                   f"tip={t6['vis']}/{t7['vis']} detail={t6['det']}/{t7['det']}/{t8['det']}")
         except Exception as e: check("hover tooltip checks", False, str(e)[:160])
+        # 1f. paragraph bars by keyboard (2026-12-31): buttons, one Tab stop, arrows/Home/End, Enter goes to the paragraph
+        # and moves focus there; a mouse click only scrolls; EN/ZH names. Escape closes the details whatever has focus.
+        try:
+            PB = """() => { const rows = [...document.querySelectorAll('#pbars .prow')], ae = document.activeElement, g = document.getElementById('pbars');
+                const vis = (e) => e && getComputedStyle(e).display !== 'none';
+                const nm = rows.map(r => { const sr = r.querySelector('.sr-only'); return [...sr.querySelectorAll('.en-i,.zh-i')].filter(vis).map(x => x.textContent).join(''); });
+                const r0 = ae && ae.matches && ae.matches('#doc p[data-b]') ? ae.getBoundingClientRect() : null;
+                return { n: rows.length, btn: rows.every(r => r.tagName === 'BUTTON' && r.type === 'button'), zero: rows.filter(r => r.getAttribute('tabindex') === '0').length,
+                  idx: rows.indexOf(ae), hid: rows.every(r => [...r.children].filter(c => !c.classList.contains('sr-only')).every(c => c.getAttribute('aria-hidden') === 'true')),
+                  nm0: nm[0] || '', nm1: nm[1] || '', blocks: rows.map(r => r.dataset.block), onP: r0 ? ae.dataset.b : null, inView: r0 ? (r0.bottom > 0 && r0.top < innerHeight) : false,
+                  focVis: ae && ae.matches ? ae.matches(':focus-visible') : false, role: g.getAttribute('role'), lab: (document.getElementById(g.getAttribute('aria-labelledby')) || {}).textContent || '',
+                  hint: (() => { const h = document.getElementById('pbarsKbHint'); return h && vis(h) ? h.innerText.trim() : ''; })() }; }"""
+            h2.mouse.move(5, 5); h2.wait_for_timeout(400)
+            h2.focus("#pbars .prow[tabindex='0']"); h2.wait_for_timeout(60); p0 = h2.evaluate(PB)
+            h2.keyboard.press("ArrowDown"); h2.wait_for_timeout(60); p1 = h2.evaluate(PB)
+            h2.keyboard.press("End"); h2.wait_for_timeout(60); p2 = h2.evaluate(PB)
+            h2.keyboard.press("Home"); h2.wait_for_timeout(60); h2.keyboard.press("ArrowUp"); h2.wait_for_timeout(60); p3 = h2.evaluate(PB)
+            h2.keyboard.press("ArrowRight"); h2.wait_for_timeout(60); h2.keyboard.press("Tab"); h2.wait_for_timeout(60); p4 = h2.evaluate(PB)
+            h2.keyboard.press("Shift+Tab"); h2.wait_for_timeout(60); p5 = h2.evaluate(PB)
+            h2.keyboard.press("Enter"); h2.wait_for_timeout(900); p6 = h2.evaluate(PB)
+            okp = (p0["n"] >= 2 and p0["btn"] and p0["zero"] == 1 and p0["idx"] == 0 and p0["hid"] and p0["role"] == "group" and p0["lab"] == "Distribution by paragraph"
+                   and re.match(r"^Paragraph 1: AI-like signal level \d+ of 100\. Go to this paragraph", p0["nm0"]) and p0["nm1"].startswith("Paragraph 2:")
+                   and p1["idx"] == 1 and p1["zero"] == 1 and p2["idx"] == p0["n"] - 1 and p3["idx"] == 0
+                   and p4["idx"] == -1 and p5["idx"] == 1 and p6["onP"] == p0["blocks"][1] and p6["inView"] and p6["focVis"] and p6["hint"].startswith("Keyboard:"))
+            check("paragraph bars: buttons with one Tab stop, arrows/Home/End, Enter goes to the paragraph", okp,
+                  f"n={p0['n']} btn={p0['btn']} zero={p0['zero']} idx={[q['idx'] for q in (p0, p1, p2, p3, p4, p5)]} onP={p6['onP']}/{p0['blocks'][1:2]} view={p6['inView']} name={p0['nm0'][:50]!r}")
+            # mouse click: scrolls, moves the Tab stop, focus not moved into the document
+            h2.click("#pbars .prow >> nth=-1"); h2.wait_for_timeout(900); p7 = h2.evaluate(PB)
+            # Escape closes the details from the page body (mouse click on a sentence, then focus lost) and from a bar
+            h2.click("#doc .s >> nth=0"); h2.mouse.move(5, 5); h2.wait_for_timeout(450); h2.evaluate("() => document.activeElement && document.activeElement.blur()")
+            e0 = h2.evaluate("() => [getComputedStyle(document.getElementById('detail')).display, document.activeElement === document.body]")
+            h2.keyboard.press("Escape"); h2.wait_for_timeout(80); e1 = h2.evaluate("() => getComputedStyle(document.getElementById('detail')).display")
+            h2.click("#doc .s >> nth=1"); h2.mouse.move(5, 5); h2.wait_for_timeout(450); h2.focus("#pbars .prow[tabindex='0']"); h2.keyboard.press("Escape"); h2.wait_for_timeout(80)
+            e2 = h2.evaluate("() => [getComputedStyle(document.getElementById('detail')).display, !!document.activeElement.closest('#pbars')]")
+            # not from a text field, and not while the account dialog is open (Escape closes only the dialog)
+            h2.click("#doc .s >> nth=1"); h2.mouse.move(5, 5); h2.wait_for_timeout(450); h2.focus("#input"); h2.keyboard.press("Escape"); h2.wait_for_timeout(80)
+            e3 = h2.evaluate("() => getComputedStyle(document.getElementById('detail')).display")
+            h2.evaluate("() => document.activeElement.blur()"); h2.click("#acctBtn"); h2.wait_for_timeout(200)
+            mo = h2.evaluate("() => !document.getElementById('acctModal').hidden"); h2.evaluate("() => document.activeElement.blur()")
+            h2.keyboard.press("Escape"); h2.wait_for_timeout(120)
+            e4 = h2.evaluate("() => [document.getElementById('acctModal').hidden, getComputedStyle(document.getElementById('detail')).display]")
+            h2.evaluate("() => document.activeElement && document.activeElement.blur()"); h2.keyboard.press("Escape"); h2.wait_for_timeout(80); e5 = h2.evaluate("() => getComputedStyle(document.getElementById('detail')).display")
+            oke = (p7["idx"] == p0["n"] - 1 and p7["zero"] == 1 and p7["onP"] is None and e0 == ["block", True] and e1 == "none" and e2 == ["none", True]
+                   and e3 == "block" and mo and e4 == [True, "block"] and e5 == "none")
+            check("paragraph bars: mouse click keeps focus; Escape closes the details from anywhere but text fields and dialogs", oke,
+                  f"click idx={p7['idx']} onP={p7['onP']} esc body={e0}->{e1} bar={e2} textarea={e3} modal={mo}/{e4}->{e5}")
+            h2.evaluate("() => window.AletheiaLang.set('zh')"); h2.wait_for_timeout(300); pz = h2.evaluate(PB)
+            h2.evaluate("() => window.AletheiaLang.set('en')"); h2.wait_for_timeout(300)
+            check("paragraph bars: names and hint in EN and ZH", pz["nm0"].startswith("第 1 段：AI 信号强度") and "Paragraph" not in pz["nm0"] and pz["hint"].startswith("键盘：") and pz["lab"] == "按段落分布",
+                  f"zh={pz['nm0'][:30]!r} hint={pz['hint'][:12]!r} lab={pz['lab']!r}")
+        except Exception as e: check("paragraph bar keyboard checks", False, str(e)[:160])
         h2.evaluate("() => { const p = document.createElement('p'); p.innerHTML = '<span class=\"s strong segai seglead\" id=qaLead>Synthetic lead.</span>'; document.getElementById('doc').appendChild(p); }")
         fl = h2.evaluate("() => getComputedStyle(document.getElementById('qaLead')).borderBottomStyle")
         h2.emulate_media(forced_colors="active"); h2.wait_for_timeout(100)
