@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 
 ap = argparse.ArgumentParser(); ap.add_argument("site"); ap.add_argument("--expect-version", default=None); ap.add_argument("--out", default="/tmp/qa_out"); ap.add_argument("--chrome", default=None)
 ap.add_argument("--update-snapshot", action="store_true", help="rewrite autopilot/qa/snapshot.json from this run (only when the owner has deliberately changed the detector)")
+ap.add_argument("--write-control", action="store_true", help="write autopilot/qa/control.json only (done once on 2027-01-01 to create it; never while the detector is frozen)")
 A = ap.parse_args(); os.makedirs(A.out, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__)); PORT = 8766; B = f"http://localhost:{PORT}/"
 FAILS = []
@@ -28,13 +29,18 @@ ALLOWED_EXT = ("pagead2.googlesyndication.com",)
 # detector snapshot (added 2026-12-11): the headline % and highlight counts the detector gives the synthetic QA texts.
 # Any change fails QA: the detector is frozen while the owner is away. Rewrite only with --update-snapshot.
 SNAP_PATH = os.path.join(HERE, "snapshot.json"); OBS = {}
+# human-style control text (added 2027-01-01): a synthetic, informal lab reflection, checked against its own fixed file, so a
+# change that moves a low or mid score is caught too (the 34 snapshot values are all from texts the detector rates highly).
+# control.json was written once from the frozen detector on 2027-01-01; snapshot.json was not touched. Same rule: never rewrite
+# it while the owner is away (--update-snapshot rewrites both).
+CTRL_PATH = os.path.join(HERE, "control.json"); CONTROL = open(os.path.join(HERE, "control_human.txt")).read(); CTRL = {}
 def pct(t):
     m = re.search(r"(\d{1,3}(?:\.\d+)?)\s*%", t or ""); return float(m.group(1)) if m else None
-def fingerprint(t, key):
+def fingerprint(t, key, into=None):
     """Finer values from the Deep Scan panel text (whitespace collapsed), so a change hidden under a 100% headline is still caught. Timing is left out."""
     g = lambda rx: (lambda m: m.group(1) if m else None)(re.search(rx, t or ""))
     w = g(r"Wording that raised the score\s*(.*?)\s*In our samples")
-    OBS.update({key + " %": pct(t), key + " whole-document score": g(r"Whole-document score (\d+) / 100"), key + " after seg-0.6 %": g(r"seg-0\.6\s*(\d+)%"),
+    (OBS if into is None else into).update({key + " %": pct(t), key + " whole-document score": g(r"Whole-document score (\d+) / 100"), key + " after seg-0.6 %": g(r"seg-0\.6\s*(\d+)%"),
                 key + " style": g(r"(?i)writing style\D{0,20}?(\d)\s*/\s*5"), key + " interval": g(r"interval (\d+[–-]\d+)"), key + " words": re.sub(r"\s+", " ", w).strip() if w else None})
 
 # 0. node unit tests for simweb.js (no browser)
@@ -66,6 +72,10 @@ try:  # added 2026-12-18: seeded fuzz of refparse.js / readtext.js / refnotices.
     r = subprocess.run(["node", os.path.join(HERE, "test_fuzz.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=120)
     check("helper fuzz tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
 except FileNotFoundError: print("SKIP helper fuzz tests (node not installed)")
+try:  # added 2027-01-01: size-doubling test (time each helper at n and 4n; quadratic code grows about x16, linear about x4)
+    r = subprocess.run(["node", os.path.join(HERE, "test_growth.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=240)
+    check("helper growth tests: no quadratic slow paths (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-400:])
+except FileNotFoundError: print("SKIP helper growth tests (node not installed)")
 try:  # added 2026-12-23: Reference Check CSV cells (formula-injection guard) and the English "differences" column
     r = subprocess.run(["node", os.path.join(HERE, "test_refcsv.js"), os.path.abspath(A.site)], capture_output=True, text=True, timeout=60)
     check("reference CSV unit tests (node)", r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
@@ -392,6 +402,22 @@ with sync_playwright() as p:
         diff = {k: (SNAP.get(k), OBS.get(k)) for k in sorted(set(SNAP) | set(OBS)) if SNAP.get(k) != OBS.get(k)}
         check("detector snapshot unchanged", not diff and len(OBS) >= 30, f"{len(OBS)} values" if not diff else "expected/got " + "; ".join(f"{k}: {a} -> {b}" for k, a, b in [(k,) + v for k, v in diff.items()])[:300])
     except FileNotFoundError: check("detector snapshot unchanged", False, "autopilot/qa/snapshot.json missing")
+    try:  # control text on its own page: General level, student mode off, current model (the defaults)
+        cp = page(); cp.goto(B + "index.html#detect"); cp.wait_for_timeout(1200); cp.fill("#input", CONTROL); cp.click("#go")
+        cp.wait_for_selector("#deepPanel .evbox, #deepPanel .covbox", timeout=180000); cp.wait_for_timeout(400)
+        ct = re.sub(r"\s+", " ", cp.text_content("#deepPanel") or ""); fingerprint(ct, "control General", CTRL)
+        CTRL["control strong"], CTRL["control moderate"], CTRL["control human-like"], CTRL["control segment sentences"], CTRL["control leads"] = cp.evaluate(
+            "['.s.strong','.s.moderate','.s.human','.s.segai:not(.seglead)','.s.seglead'].map(c => document.querySelectorAll('#doc ' + c).length)")
+        CTRL["control paragraph levels"] = cp.evaluate("[...document.querySelectorAll('#pbars .prow .val')].map(v => v.textContent.trim()).join(' ')")
+        cp.close()
+        if A.update_snapshot or A.write_control:
+            json.dump(CTRL, open(CTRL_PATH, "w"), indent=1, sort_keys=True, ensure_ascii=False); print("WROTE " + CTRL_PATH)
+        EXP = json.load(open(CTRL_PATH))
+        cd = {k: (EXP.get(k), CTRL.get(k)) for k in sorted(set(EXP) | set(CTRL)) if EXP.get(k) != CTRL.get(k)}
+        check("detector control text (synthetic human-style) unchanged", not cd and CTRL.get("control General %") is not None and len(CTRL) >= 8,
+              f"{len(CTRL)} values, headline {CTRL.get('control General %')}%" if not cd else "expected/got " + "; ".join(f"{k}: {a} -> {b}" for k, (a, b) in cd.items())[:300])
+    except FileNotFoundError: check("detector control text (synthetic human-style) unchanged", False, "autopilot/qa/control.json missing")
+    except Exception as e: check("detector control text (synthetic human-style) unchanged", False, str(e)[:160])
     pg.click("#langBtn"); pg.wait_for_timeout(400)
     zh = pg.eval_on_selector_all("#deepPanel .zh-i", "a=>a.filter(x=>getComputedStyle(x).display!=='none').length")
     check("Chinese toggle shows ZH text", zh > 0, str(zh))

@@ -146,6 +146,25 @@
   function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return "d" + h.toString(16) + s.length.toString(16); }
 
   // ---- integrity flags: hidden characters, mixed alphabets, hidden or white text in .docx
+  // Linear stand-ins for the lazy regexes /<name\b[^>]*>[\s\S]*?<\/name>/g and /<tag>([\s\S]*?)<\/tag>/ over Word XML.
+  // Same matches, but a regex retries every unclosed opening tag to the end of the text (quadratic: 20 000 unclosed <w:tc>
+  // in a damaged file took about 0.6 s); here the search stops once no closing tag is left (2027-01-01).
+  function eachTag(x, name, fn) {
+    const open = "<" + name, close = "</" + name + ">"; let out = "", pos = 0, from = 0;
+    for (;;) {
+      const i = x.indexOf(open, from); if (i < 0) break;
+      const c = x.charAt(i + open.length);
+      if (c && /\w/.test(c)) { from = i + 1; continue; } // "<w:rPr" is not "<w:r" (the \b in the regex)
+      const gt = x.indexOf(">", i + open.length); if (gt < 0) break; // no ">" left: no later tag can open either
+      const j = x.indexOf(close, gt + 1); if (j < 0) break; // no closing tag left: no later one can close either
+      const e = j + close.length; out += x.slice(pos, i) + fn(x.slice(i, e), x.slice(gt + 1, j)); pos = from = e;
+    }
+    return pos ? out + x.slice(pos) : x;
+  }
+  function firstTag(x, tag) { // [whole, inner, start, end] of the first <tag>…</tag>, or null
+    const open = "<" + tag + ">", close = "</" + tag + ">", i = x.indexOf(open); if (i < 0) return null;
+    const j = x.indexOf(close, i + open.length); return j < 0 ? null : [x.slice(i, j + close.length), x.slice(i + open.length, j), i, j + close.length];
+  }
   function integrity(text, docxXml) {
     const flags = [];
     const zw = (text.match(ZW) || []).length; if (zw) flags.push({ key: "hidden_chars", n: zw });
@@ -156,17 +175,21 @@
       let hidden = 0, white = 0, tiny = 0;
       // white text on a shaded table cell or paragraph (e.g. a template's table header) is visible, so mask those regions first
       const shaded = (x) => /<w:shd [^>]*w:fill="(?!FFFFFF|ffffff|auto)[0-9A-Fa-f]{6}"/.test(x);
-      const xml = docxXml.replace(/<w:tc>[\s\S]*?<\/w:tc>|<w:tc\b[^>]*>[\s\S]*?<\/w:tc>/g, (c) => { const pr = (c.match(/<w:tcPr>[\s\S]*?<\/w:tcPr>/) || [""])[0]; return shaded(pr) ? c.replace(/<w:color w:val="(?:FFFFFF|ffffff)"\s*\/>/g, "") : c; })
-        .replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (pp) => { const pr = (pp.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [""])[0].replace(/<w:rPr>[\s\S]*?<\/w:rPr>/, ""); return shaded(pr) ? pp.replace(/<w:color w:val="(?:FFFFFF|ffffff)"\s*\/>/g, "") : pp; });
-      const runRe = /<w:r\b[^>]*>([\s\S]*?)<\/w:r>/g; let m;
-      while ((m = runRe.exec(xml))) {
-        const r = m[1], words = (r.match(/<w:t\b[^>]*>([^<]*)<\/w:t>/g) || []).map((x) => x.replace(/<[^>]+>/g, "")).join(" ").trim().split(/\s+/).filter(Boolean).length;
-        if (!words) continue;
-        const rpr = (r.match(/<w:rPr>([\s\S]*?)<\/w:rPr>/) || [])[1] || "";
+      const unwhite = (x) => x.replace(/<w:color w:val="(?:FFFFFF|ffffff)"\s*\/>/g, "");
+      const cells = eachTag(docxXml, "w:tc", (c) => shaded((firstTag(c, "w:tcPr") || [""])[0]) ? unwhite(c) : c);
+      const xml = eachTag(cells, "w:p", (pp) => {
+        const ppr = (firstTag(pp, "w:pPr") || [""])[0], rp = firstTag(ppr, "w:rPr"), pr = rp ? ppr.slice(0, rp[2]) + ppr.slice(rp[3]) : ppr;
+        return shaded(pr) ? unwhite(pp) : pp;
+      });
+      eachTag(xml, "w:r", (whole, r) => {
+        const words = (r.match(/<w:t\b[^>]*>([^<]*)<\/w:t>/g) || []).map((x) => x.replace(/<[^>]+>/g, "")).join(" ").trim().split(/\s+/).filter(Boolean).length;
+        if (!words) return "";
+        const rpr = (firstTag(r, "w:rPr") || [])[1] || "";
         if (/<w:vanish\s*\/>|<w:vanish w:val="(?:1|true|on)"/.test(rpr)) hidden += words;
         if (/<w:color w:val="(?:FFFFFF|ffffff)"/.test(rpr) && !shaded(rpr) && !/<w:highlight w:val="(?!none|white)/.test(rpr)) white += words;
         const sz = rpr.match(/<w:sz w:val="(\d+)"/); if (sz && +sz[1] <= 6) tiny += words;
-      }
+        return "";
+      });
       if (hidden) flags.push({ key: "hidden_text", n: hidden }); if (white) flags.push({ key: "white_text", n: white }); if (tiny) flags.push({ key: "tiny_text", n: tiny });
     }
     return flags;
