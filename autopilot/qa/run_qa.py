@@ -779,6 +779,45 @@ with sync_playwright() as p:
         ok = not herr and re.sub(r"\D", "", st1) == "150000" and odd < 5
         check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", ok, f"status={st1[:40]!r}, big={big:.1f}s, odd={odd:.1f}s, errors={herr[:2]}")
     except Exception as e: check("readability 150 000 sentences and long runs of initials/dots (no stack overflow, fast)", False, str(e)[:160])
+    # 2027-01-02: per-paragraph strip (average sentence length per paragraph, display only). Synthetic texts: paragraph 3 (EN) /
+    # paragraph 2 (ZH) is the dense one. One bar per paragraph, only that bar hatched, list names it first, its button moves focus
+    # to that paragraph of the marked text; one-paragraph text hides the strip; 20 000 paragraphs draw as paths, fast, no errors.
+    try:
+        lw = lambda k, m: " ".join(f"{m}{i}" for i in range(k))
+        PTEXT_EN = ("We met at nine. The room was cold.\n\nEveryone had a notebook. Nobody spoke much.\n\n"
+                    f"Long one {lw(30, 'a')}. Another long one {lw(28, 'b')}.\n\nThen we left. It rained.")
+        PTEXT_ZH = "我们九点见面。教室很冷。\n\n" + "这一段" + "很长很长的句子" * 9 + "。" + "第二句" + "也写得非常非常长" * 8 + "。\n\n最后大家回家了。外面在下雨。"
+        PJS = """() => { const s = document.querySelector('#rd-pstrip svg'); const lis = [...document.querySelectorAll('#rd-pdense li')];
+            return { vis: !document.getElementById('rd-para').classList.contains('hidden'), bars: s ? s.querySelectorAll('rect.bar').length : 0,
+                     over: s ? [...s.querySelectorAll('rect.bar.over')].map(r => r.dataset.p) : [], lim: s ? s.querySelectorAll('line.lim').length : 0,
+                     aria: s ? s.getAttribute('aria-label') : '', first: lis.length ? lis[0].innerText : '', n: lis.length,
+                     btn: lis.length ? lis[0].querySelector('button.plink').getAttribute('aria-label') : '',
+                     paras: document.querySelectorAll('#rd-doc p').length, title: document.querySelector('#rd-para h2').innerText }; }"""
+        res = {}
+        for lang, txt, dense in [("en", PTEXT_EN, 3), ("zh", PTEXT_ZH, 2)]:
+            h = page(lang); herr = []; h.on("pageerror", lambda e: herr.append(str(e)[:120])); h.goto(B + "readability.html"); h.wait_for_timeout(300)
+            h.fill("#rd-text", txt); h.click("#btn-run"); h.wait_for_selector("#results-panel:not(.hidden)"); h.wait_for_timeout(200)
+            r = h.evaluate(PJS); h.click("#rd-pdense li button.plink"); h.wait_for_timeout(500)
+            r["focus"] = h.evaluate("() => { const a = document.activeElement, ps = [...document.querySelectorAll('#rd-doc p')]; return ps.indexOf(a) + 1; }")
+            r["ring"] = h.evaluate("() => getComputedStyle(document.activeElement).outlineStyle")
+            h.fill("#rd-text", "Only one paragraph here. It has two sentences."); h.click("#btn-run"); h.wait_for_timeout(200)
+            r["hid1"] = h.evaluate("() => document.getElementById('rd-para').classList.contains('hidden')")
+            r["err"] = herr; res[lang] = r
+        e, z = res["en"], res["zh"]
+        ok = (all(r["vis"] and r["bars"] == r["paras"] and r["over"] == [str(d)] and r["lim"] == 1 and r["focus"] == d and r["ring"] != "none" and r["hid1"] and not r["err"] and r["n"] >= 2
+                  for r, d in [(e, 3), (z, 2)])
+              and e["bars"] == 4 and z["bars"] == 3 and e["first"].startswith("Paragraph 3:") and "average" in e["first"] and "over the limit" in e["first"] and "Starts: “Long one a0" in e["first"]
+              and "4 paragraphs" in e["aria"] and "Highest: paragraph 3" in e["aria"] and "go to it" in e["btn"] and e["title"] == "Average sentence length by paragraph"
+              and z["first"].startswith("第 2 段：") and "平均每句" in z["first"] and "开头：“这一段" in z["first"] and "3 个段落" in z["aria"] and "最高的是第 2 段" in z["aria"]
+              and "跳到" in z["btn"] and z["title"] == "各段平均句长" and not re.search(r"[A-Za-z]{3,}", z["first"].replace("P", "")))
+        h = page("en"); herr = []; h.on("pageerror", lambda e: herr.append(str(e)[:120])); h.goto(B + "readability.html"); h.wait_for_timeout(300)
+        h.evaluate("t => { document.getElementById('rd-text').value = t; }", "One two three. Four five.\n\n" * 20000)
+        t0 = time.time(); h.click("#btn-run"); h.wait_for_selector("#results-panel:not(.hidden)", timeout=30000); h.wait_for_timeout(100); big = time.time() - t0
+        mp = h.evaluate("() => ({ rects: document.querySelectorAll('#rd-pstrip rect.bar').length, paths: document.querySelectorAll('#rd-pstrip path.bar').length, aria: document.querySelector('#rd-pstrip svg').getAttribute('aria-label') })")
+        ok = ok and not herr and mp["rects"] == 0 and mp["paths"] == 1 and "20,000 paragraphs" in mp["aria"] and big < 8
+        check("readability per-paragraph strip: bars, dense paragraph, jump to it, EN/ZH, many paragraphs", ok,
+              f"en={ {k: e[k] for k in ('bars', 'over', 'focus', 'n', 'hid1', 'err')} } {e['first'][:60]!r}, zh={ {k: z[k] for k in ('bars', 'over', 'focus', 'n', 'hid1', 'err')} } {z['first'][:40]!r}, many={mp['rects']}/{mp['paths']} {big:.1f}s {herr[:1]}")
+    except Exception as ex: check("readability per-paragraph strip: bars, dense paragraph, jump to it, EN/ZH, many paragraphs", False, str(ex)[:160])
     pg = page(); pg.goto(B + "index.html#tools"); pg.wait_for_timeout(500)
     check("tools page lists the readability tool", pg.locator('#p-tools .en-v a.toolcard[href="readability.html"]').count() == 1 and pg.locator('#p-tools .zh-v a.toolcard[href="readability.html"]').count() == 1)
 

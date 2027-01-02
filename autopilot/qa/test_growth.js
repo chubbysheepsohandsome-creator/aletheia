@@ -47,6 +47,7 @@ fam("cleanVenue '(' run", (s) => RP.cleanVenue(s), "(a ");
 for (const u of ["Go. ", "A. ", ".", "\"A.\" ", "学。", "Q? ", "1. ", "e.g. ", "Dr. ", "?! ", "\n", "x'"])
   fam("profile " + JSON.stringify(u), (s) => RT.profile(s), u);
 fam("profile plain sentences", (s) => RT.profile(s), (n) => words(n * 4));
+fam("profile + paragraphProfile, many paragraphs", (s) => RT.paragraphProfile(RT.profile(s)), "One two three. Four five.\n\n");
 
 // simweb.js (Similarity): tokenizer, sentences, quotes, citations, bibliography, phrase choice, crediting
 for (const u of ["\"ab cd\" ", " 'ab cd' ", "“ab cd” ", "‘ab cd’ ", "(Smith, 2019) ", "[1] ", "References\n", "et al. ", "A. ", "\"", "'x ", "word "])

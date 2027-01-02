@@ -59,4 +59,23 @@ t("median and mean", () => {
   assert.deepStrictEqual(p.sentences.map((s) => s.len), [2, 4, 6]); assert.strictEqual(p.median, 4); assert.strictEqual(p.mean, 4);
   assert.strictEqual(R.profile("One two. One two three four.").median, 3);
 });
+t("per-paragraph profile: order, counts, means, limit flag", () => {
+  const dense = "Alpha " + Array.from({ length: 29 }, (_, i) => "w" + i).join(" ") + ". Beta " + Array.from({ length: 33 }, (_, i) => "v" + i).join(" ") + ".";
+  const p = R.profile("One two three. Four five.\n\n\n\n" + dense + "\n\nShort again here.");
+  const q = R.paragraphProfile(p);
+  assert.deepStrictEqual(q.map((x) => x.n), [1, 2, 3]);
+  assert.deepStrictEqual(q.map((x) => x.nSent), [2, 2, 1]);
+  assert.deepStrictEqual(q.map((x) => x.total), [5, 64, 3]);
+  assert.deepStrictEqual(q.map((x) => x.mean), [2.5, 32, 3]);
+  assert.deepStrictEqual(q.map((x) => x.maxLen), [3, 34, 3]);
+  assert.deepStrictEqual(q.map((x) => x.longCount), [0, 2, 0]);
+  assert.deepStrictEqual(q.map((x) => x.over), [false, true, false]);
+  assert.deepStrictEqual(q.map((x) => x.first), [0, 2, 4]);
+  assert.strictEqual(q[1].start.slice(0, 8), "Alpha w0");
+  assert.strictEqual(q.length, p.paragraphs);
+  assert.deepStrictEqual(R.paragraphProfile(R.profile("   ")), []);
+  assert.deepStrictEqual(R.paragraphProfile(null), []);
+  const z = R.paragraphProfile(R.profile("我今天去了学校。\n\n老师说：明天考试！"));
+  assert.deepStrictEqual(z.map((x) => x.total), [7, 7]); assert.deepStrictEqual(z.map((x) => x.n), [1, 2]);
+});
 console.log("ALL " + n + " readtext checks passed");

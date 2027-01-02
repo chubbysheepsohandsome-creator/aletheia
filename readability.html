@@ -32,6 +32,13 @@ textarea{min-height:240px;resize:vertical}
 .hist .hb{fill:var(--warn)}
 .hist .hl{stroke:var(--card);stroke-width:2.4;opacity:.6}
 .hist .ax{stroke:var(--line-2)}
+.pstrip .bar.over{fill:url(#rdHatchP)}
+.pstrip .lim{stroke:var(--warn);stroke-width:1.2;stroke-dasharray:5 4}
+.pstrip .liml{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+.plink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.plink:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+.long-list .pst{display:block;color:var(--fg-2);font-size:13px}
+.doc p:focus{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
 .long-list{margin:0;padding-left:20px}
 .long-list li{margin:0 0 10px;line-height:1.55}
 .long-list .ln{font:500 11.5px var(--mono);color:var(--fg-3);margin-left:6px;white-space:nowrap}
@@ -41,7 +48,7 @@ textarea{min-height:240px;resize:vertical}
 .rl-vlong{background:color-mix(in srgb,var(--bad) 20%,transparent);text-decoration:underline double var(--bad) 2px;text-underline-offset:4px;border-radius:3px}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--fg-2);margin:0 0 10px}
 .legend span span{padding:1px 6px}
-@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar{fill:CanvasText}.hist .bar.over{fill:url(#rdHatch);stroke:CanvasText;stroke-width:1.5}.hist .hb{fill:Canvas}.hist .hl{stroke:CanvasText;opacity:1}}
+@media (forced-colors:active){.rl-long,.rl-vlong{background:none;text-decoration-color:CanvasText}.hist .bar{fill:CanvasText}.hist .bar.over{fill:url(#rdHatch);stroke:CanvasText;stroke-width:1.5}.hist .hb{fill:Canvas}.hist .hl{stroke:CanvasText;opacity:1}.pstrip .bar.over{fill:url(#rdHatchP)}.pstrip .lim{stroke:CanvasText}.plink{color:LinkText}.doc p:focus{outline-color:Highlight}}
 @media print{#input-panel,.no-print{display:none!important}.doc{max-height:none;overflow:visible}}
 </style>
 <script>try{var t=localStorage.getItem("aletheia.theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
@@ -109,6 +116,14 @@ textarea{min-height:240px;resize:vertical}
         <h2 style="font-size:20px" data-i18n="longTitle">Longest sentences</h2>
         <ol class="long-list" id="rd-longest"></ol>
       </div>
+    </div>
+    <div id="rd-para" class="hidden">
+      <h2 style="font-size:20px;margin-top:18px" data-i18n="paraTitle">Average sentence length by paragraph</h2>
+      <p class="hint" data-i18n="paraIntro">One bar per paragraph, in the order of your text. A tall bar is a paragraph whose sentences are long on average, which can make it harder to read than the paragraphs around it. The dashed line is your limit.</p>
+      <div id="rd-pstrip"></div>
+      <div class="hint" data-i18n="paraOver">Hatched orange bars are paragraphs whose average sentence is longer than your limit.</div>
+      <h3 style="font-size:16px;margin:14px 0 8px" data-i18n="paraDenseTitle">Paragraphs with the longest sentences on average</h3>
+      <ol class="long-list" id="rd-pdense"></ol>
     </div>
     <h2 style="font-size:20px;margin-top:18px" data-i18n="docTitle">Your text with long sentences marked</h2>
     <div class="legend" aria-hidden="true"><span><span class="rl-long" data-i18n="legLong">Over the limit</span></span><span><span class="rl-vlong" data-i18n="legVLong">Well over the limit (more than 1.4 times)</span></span></div>
@@ -193,7 +208,19 @@ textarea{min-height:240px;resize:vertical}
       legLong: 'Over the limit',
       legVLong: 'Well over the limit (more than 1.4 times)',
       srLong: '(long sentence, {n})',
-      srVLong: '(very long sentence, {n})'
+      srVLong: '(very long sentence, {n})',
+      paraTitle: 'Average sentence length by paragraph',
+      paraIntro: 'One bar per paragraph, in the order of your text. A tall bar is a paragraph whose sentences are long on average, which can make it harder to read than the paragraphs around it. The dashed line is your limit.',
+      paraOver: 'Hatched orange bars are paragraphs whose average sentence is longer than your limit.',
+      paraDenseTitle: 'Paragraphs with the longest sentences on average',
+      paraAria: 'Bar chart of the average sentence length in each of {n} paragraphs, in {u}. Paragraphs averaging more than the limit of {lim}: {k}. Highest: paragraph {top}, {topv}.',
+      paraList: ' Values: {list}.',
+      paraLimit: 'limit {n}',
+      paraName: 'Paragraph {n}',
+      paraGo: 'Paragraph {n}: go to it in the marked text below',
+      paraFacts: 'average {m} per sentence · {s} sentences · {l} over the limit',
+      paraFacts1: 'average {m} per sentence · 1 sentence · {l} over the limit',
+      paraStart: 'Starts: “{t}”'
     },
     zh: {
       inTitle: '1. 文本',
@@ -266,7 +293,19 @@ textarea{min-height:240px;resize:vertical}
       legLong: '超出上限',
       legVLong: '远超上限（超过 1.4 倍）',
       srLong: '（长句，{n}）',
-      srVLong: '（很长的句子，{n}）'
+      srVLong: '（很长的句子，{n}）',
+      paraTitle: '各段平均句长',
+      paraIntro: '每个段落一根柱子，按文本中的顺序排列。柱子越高，说明这一段的句子平均越长，可能比前后段落更难读。虚线是你设定的上限。',
+      paraOver: '带斜线的橙色柱子表示该段的平均句长超过你设定的上限。',
+      paraDenseTitle: '平均句长最长的段落',
+      paraAria: '柱状图：{n} 个段落各自的平均句长（单位：{u}）。平均句长超过上限 {lim} 的段落：{k} 个。最高的是第 {top} 段，{topv}。',
+      paraList: '数值：{list}。',
+      paraLimit: '上限 {n}',
+      paraName: '第 {n} 段',
+      paraGo: '第 {n} 段：跳到下方标注文本中的这一段',
+      paraFacts: '平均每句 {m} · 共 {s} 句 · {l} 句超出上限',
+      paraFacts1: '平均每句 {m} · 共 1 句 · {l} 句超出上限',
+      paraStart: '开头：“{t}”'
     }
   };
 
@@ -339,6 +378,68 @@ textarea{min-height:240px;resize:vertical}
     box.appendChild(svg);
   }
 
+  // Per-paragraph strip: average sentence length of each paragraph (display only).
+  function drawParas(p) {
+    const wrap = $('rd-para'), box = $('rd-pstrip'), ol = $('rd-pdense');
+    box.textContent = ''; ol.textContent = '';
+    const q = RT.paragraphProfile(p);
+    if (q.length < 2) { wrap.classList.add('hidden'); return; }
+    wrap.classList.remove('hidden');
+    const NS = 'http://www.w3.org/2000/svg', W = Math.round(Math.min(920, Math.max(440, (window.innerWidth || 920) - 80))), H = 180, L = 34, R = 10, T = 20, Bm = 30;
+    const n = q.length, bw = (W - L - R) / n, gap = bw >= 8 ? Math.min(6, bw * 0.25) : 0;
+    const top = q.reduce((a, x) => (x.mean > a.mean ? x : a), q[0]);
+    const scale = Math.max(top.mean, p.limit) * 1.12;
+    const u = t(p.unit === 'chars' ? 'axisChars' : 'axisWords');
+    const y = v => H - Bm - (H - Bm - T) * v / scale;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'hist pstrip'); svg.setAttribute('role', 'img');
+    let aria = t('paraAria', { n: fmt(n), u, k: fmt(q.filter(x => x.over).length), lim: lenText(p.limit, p.unit), top: top.n, topv: lenText(top.mean, p.unit) });
+    if (n <= 40) aria += t('paraList', { list: q.map(x => t('paraName', { n: x.n }) + (lang === 'zh' ? '：' : ': ') + fmt(x.mean)).join(lang === 'zh' ? '，' : ', ') });
+    svg.setAttribute('aria-label', aria);
+    const mk = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+    const defs = document.createElementNS(NS, 'defs');
+    defs.innerHTML = '<pattern id="rdHatchP" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hb" width="6" height="6"/><line class="hl" x1="0" y1="0" x2="0" y2="6"/></pattern>';
+    svg.appendChild(defs);
+    mk('line', { x1: L, y1: H - Bm, x2: W - R, y2: H - Bm, class: 'ax' });
+    const every = n <= 30 ? 1 : Math.ceil(n / 12);
+    const many = n > 300, dN = [], dO = []; // very many paragraphs: two paths instead of thousands of rects (same picture)
+    q.forEach((x, i) => {
+      const bx = L + i * bw + gap / 2, by = y(x.mean), bh = H - Bm - by, w = Math.max(1, bw - gap);
+      if (many) (x.over ? dO : dN).push('M' + bx.toFixed(2) + ' ' + (H - Bm) + 'V' + Math.min(by, H - Bm - 2).toFixed(1) + 'h' + w.toFixed(2) + 'V' + (H - Bm) + 'z');
+      else mk('rect', { x: bx, y: by, width: w, height: Math.max(2, bh), rx: bw >= 8 ? 3 : 0, class: 'bar' + (x.over ? ' over' : ''), 'data-p': x.n });
+      if (n <= 30) mk('text', { x: bx + w / 2, y: by - 4, 'text-anchor': 'middle' }, fmt(x.mean));
+      if (i % every === 0 || i === n - 1) mk('text', { x: bx + w / 2, y: H - Bm + 15, 'text-anchor': 'middle' }, 'P' + x.n);
+    });
+    if (many) { if (dN.length) mk('path', { d: dN.join(''), class: 'bar' }); if (dO.length) mk('path', { d: dO.join(''), class: 'bar over' }); }
+    const ly = y(p.limit);
+    mk('line', { x1: L, y1: ly, x2: W - R, y2: ly, class: 'lim' });
+    mk('text', { x: W - R, y: ly - 5, 'text-anchor': 'end', class: 'liml' }, t('paraLimit', { n: lenText(p.limit, p.unit) }));
+    box.appendChild(svg);
+
+    const dense = q.slice().sort((a, b) => b.mean - a.mean || a.n - b.n).slice(0, 3);
+    dense.forEach(x => {
+      const li = el('li');
+      const b = el('button', 'plink', t('paraName', { n: x.n }));
+      b.type = 'button'; b.dataset.p = String(x.n);
+      b.setAttribute('aria-label', t('paraGo', { n: x.n }));
+      b.addEventListener('click', () => goPara(x.n));
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(lang === 'zh' ? '：' : ': '));
+      li.appendChild(document.createTextNode(t(x.nSent === 1 ? 'paraFacts1' : 'paraFacts', { m: lenText(x.mean, p.unit), s: fmt(x.nSent), l: fmt(x.longCount) })));
+      const st = x.start.length > 90 ? x.start.slice(0, 88).replace(/\s+\S*$/, '') + '…' : x.start;
+      li.appendChild(el('span', 'pst', t('paraStart', { t: st })));
+      ol.appendChild(li);
+    });
+  }
+  function goPara(n) {
+    const para = $('rd-doc').querySelectorAll('p')[n - 1];
+    if (!para) return;
+    para.setAttribute('tabindex', '-1');
+    para.focus({ preventScroll: true });
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    para.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }
+
   function render(p) {
     const unitWord = p.unit === 'chars';
     $('rd-detected').textContent = t(unitWord ? 'detZh' : 'detEn');
@@ -360,6 +461,7 @@ textarea{min-height:240px;resize:vertical}
     notes.appendChild(el('p', null, t('noteSplit')));
 
     drawHist(p);
+    drawParas(p);
 
     const ol = $('rd-longest'); ol.textContent = '';
     const longOnes = p.longest.filter(s => s.level >= 1);

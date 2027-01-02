@@ -141,6 +141,27 @@
     };
   }
 
-  const api = { profile, splitSentences, syllables, detectLang, words, cjkCount, freBand, DEFAULTS };
+  // Per-paragraph view of a profile: one entry per paragraph that has sentences, in text order
+  // (the same order as the paragraphs of the marked text). n is the 1-based paragraph number.
+  function paragraphProfile(p) {
+    const out = [];
+    const sents = (p && p.sentences) || [];
+    const limit = p && p.limit;
+    let cur = null;
+    for (let k = 0; k < sents.length; k++) {
+      const s = sents[k];
+      if (!cur || s.para !== cur.para) {
+        cur = { n: out.length + 1, para: s.para, first: k, nSent: 0, total: 0, maxLen: 0, longCount: 0, mean: 0, over: false, start: s.text };
+        out.push(cur);
+      }
+      cur.nSent++; cur.total += s.len;
+      if (s.len > cur.maxLen) cur.maxLen = s.len;
+      if (s.level >= 1) cur.longCount++;
+    }
+    out.forEach((q) => { q.mean = Math.round(q.total / q.nSent * 10) / 10; q.over = limit != null && q.mean > limit; });
+    return out;
+  }
+
+  const api = { profile, paragraphProfile, splitSentences, syllables, detectLang, words, cjkCount, freBand, DEFAULTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.AletheiaReadText = api;
 })(typeof window !== "undefined" ? window : globalThis);

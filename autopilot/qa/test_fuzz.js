@@ -96,6 +96,12 @@ function checkProfile(s, opts, budget) {
   assert.ok(p.fre === null || Number.isFinite(p.fre)); assert.ok(p.fkgl === null || Number.isFinite(p.fkgl));
   assert.ok(p.longest.length <= 5);
   if (p.unit === "words") assert.strictEqual(p.total, RT.words(s).length, "every word is counted once");
+  const q = timed("paragraphProfile " + desc(s), () => RT.paragraphProfile(p), budget);
+  assert.strictEqual(q.length, p.paragraphs, "one entry per paragraph");
+  assert.strictEqual(q.reduce((a, x) => a + x.nSent, 0), p.nSent, "paragraph sentence counts add up");
+  assert.strictEqual(q.reduce((a, x) => a + x.total, 0), p.total, "paragraph lengths add up");
+  assert.strictEqual(q.reduce((a, x) => a + x.longCount, 0), p.longCount, "paragraph long counts add up");
+  assert.ok(q.every((x, k) => x.n === k + 1 && x.nSent > 0 && Number.isFinite(x.mean) && x.maxLen <= p.maxLen && x.mean <= x.maxLen && x.over === (x.mean > p.limit)), "paragraph entry shape");
   return p;
 }
 t("readtext: " + ADVERSARIAL.length + " adversarial texts, auto / en / zh (each < 1 s)", () =>
